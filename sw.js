@@ -1,10 +1,13 @@
-const CACHE_NAME = 'tawazon-life-v1.1.0';
+const CACHE_NAME = 'tawazon-life-v2.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './privacy.html',
   './assets/css/styles.css',
+  './assets/js/icons.js',
+  './assets/js/recipes-data.js',
+  './assets/js/analysis-data.js',
   './assets/js/data.js',
   './assets/js/i18n.js',
   './assets/js/audio.js',
@@ -38,10 +41,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
 
-  // Cache-first for same-origin app shell & assets, with background update
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -54,14 +55,12 @@ self.addEventListener('fetch', (event) => {
             return res;
           })
           .catch(() => cached || caches.match('./index.html'));
-
         return cached || networkFetch;
       })
     );
     return;
   }
 
-  // Network-first with cache fallback for Google Fonts
   if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
     event.respondWith(
       fetch(req)

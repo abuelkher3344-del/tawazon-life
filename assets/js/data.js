@@ -1,346 +1,224 @@
 /* ============================================================
-   Tawazon Life — Comprehensive Offline Arabic Knowledge Base
-   Recipes • Foods DB • Meal Plans • Workouts • 4 Care Routines
+   Tawazon Life v2.0 — Core Wellness Data (Bilingual AR / EN)
+   Meal Plans • Home Workouts • Skincare • Body • Hygiene • Dental • Scanner
    ============================================================ */
-window.TAWAZON_DATA = {
-  fridgeIngredients: [
-    'بيض', 'شوفان', 'دجاج', 'تونة', 'سمك', 'لحم', 'عدس', 'فول', 'حمص', 'زبادي',
-    'جبنة قريش', 'حليب', 'موز', 'تفاح', 'توت', 'أفوكادو', 'طماطم', 'خيار',
-    'سبانخ', 'بروكلي', 'بطاطا حلوة', 'أرز بني', 'خبز أسمر', 'زيت زيتون', 'مكسرات', 'عسل'
-  ],
-
-  foodsDB: [
-    { name: 'صدر دجاج مشوي', cal: 165, p: 31, c: 0, f: 3.6, fib: 0, cat: 'بروتين' },
-    { name: 'بيض مسلوق', cal: 155, p: 13, c: 1.1, f: 11, fib: 0, cat: 'بروتين' },
-    { name: 'تونة بالماء مصفاة', cal: 116, p: 26, c: 0, f: 0.8, fib: 0, cat: 'بروتين' },
-    { name: 'سمك سلمون مشوي', cal: 208, p: 20, c: 0, f: 13, fib: 0, cat: 'بروتين' },
-    { name: 'سمك بلطي مشوي', cal: 128, p: 26, c: 0, f: 2.7, fib: 0, cat: 'بروتين' },
-    { name: 'لحم بقري قليل الدهن', cal: 217, p: 26, c: 0, f: 12, fib: 0, cat: 'بروتين' },
-    { name: 'جبنة قريش قليلة الدسم', cal: 98, p: 11, c: 3.4, f: 4.3, fib: 0, cat: 'ألبان' },
-    { name: 'زبادي يوناني طبيعي', cal: 97, p: 9, c: 3.6, f: 5, fib: 0, cat: 'ألبان' },
-    { name: 'حليب قليل الدسم', cal: 42, p: 3.4, c: 5, f: 1, fib: 0, cat: 'ألبان' },
-    { name: 'فول مدمس بالليمون والكمون', cal: 110, p: 7.6, c: 19, f: 0.4, fib: 5.4, cat: 'بقوليات' },
-    { name: 'عدس مطبوخ', cal: 116, p: 9, c: 20, f: 0.4, fib: 8, cat: 'بقوليات' },
-    { name: 'حمص مسلوق', cal: 164, p: 8.9, c: 27, f: 2.6, fib: 7.6, cat: 'بقوليات' },
-    { name: 'شوفان جاف', cal: 389, p: 16.9, c: 66, f: 6.9, fib: 10.6, cat: 'حبوب' },
-    { name: 'أرز أبيض مطبوخ', cal: 130, p: 2.7, c: 28, f: 0.3, fib: 0.4, cat: 'حبوب' },
-    { name: 'أرز بني مطبوخ', cal: 112, p: 2.6, c: 23, f: 0.9, fib: 1.8, cat: 'حبوب' },
-    { name: 'خبز أسمر بلدي', cal: 247, p: 13, c: 41, f: 3.4, fib: 7, cat: 'حبوب' },
-    { name: 'مكرونة قمح كامل مطبوخة', cal: 124, p: 5.3, c: 26.5, f: 0.5, fib: 4.5, cat: 'حبوب' },
-    { name: 'بطاطا حلوة مشوية', cal: 90, p: 2, c: 21, f: 0.1, fib: 3.3, cat: 'خضار' },
-    { name: 'بطاطس مسلوقة', cal: 87, p: 1.9, c: 20, f: 0.1, fib: 1.8, cat: 'خضار' },
-    { name: 'أفوكادو طازج', cal: 160, p: 2, c: 8.5, f: 14.7, fib: 6.7, cat: 'دهون صحية' },
-    { name: 'لوز محمص غير مملح', cal: 579, p: 21, c: 22, f: 50, fib: 12.5, cat: 'دهون صحية' },
-    { name: 'زيت زيتون بكر', cal: 884, p: 0, c: 0, f: 100, fib: 0, cat: 'دهون صحية' },
-    { name: 'موز طازج', cal: 89, p: 1.1, c: 23, f: 0.3, fib: 2.6, cat: 'فواكه' },
-    { name: 'تفاح طازج', cal: 52, p: 0.3, c: 14, f: 0.2, fib: 2.4, cat: 'فواكه' },
-    { name: 'برتقال طازج', cal: 47, p: 0.9, c: 12, f: 0.1, fib: 2.4, cat: 'فواكه' },
-    { name: 'تمر رطب', cal: 277, p: 1.8, c: 75, f: 0.2, fib: 6.7, cat: 'فواكه' },
-    { name: 'طماطم طازجة', cal: 18, p: 0.9, c: 3.9, f: 0.2, fib: 1.2, cat: 'خضار' },
-    { name: 'خيار طازج', cal: 15, p: 0.7, c: 3.6, f: 0.1, fib: 0.5, cat: 'خضار' },
-    { name: 'سبانخ طازجة', cal: 23, p: 2.9, c: 3.6, f: 0.4, fib: 2.2, cat: 'خضار' },
-    { name: 'بروكلي مطهو بالبخار', cal: 35, p: 2.4, c: 7.2, f: 0.4, fib: 3.3, cat: 'خضار' },
-    { name: 'سلطة خضراء مشكلة', cal: 32, p: 1.5, c: 6, f: 0.4, fib: 2.5, cat: 'أطباق' },
-    { name: 'كبسة دجاج صحية (قليلة الدهن)', cal: 175, p: 14, c: 22, f: 3.5, fib: 1.5, cat: 'أطباق' },
-    { name: 'كشري مصري منزلي متوازن', cal: 168, p: 6.5, c: 30, f: 2.4, fib: 4.5, cat: 'أطباق' },
-    { name: 'شاورما دجاج بيتي صحية', cal: 182, p: 21, c: 12, f: 5.5, fib: 1.8, cat: 'أطباق' },
-    { name: 'ملوخية خضراء صحية', cal: 58, p: 3.8, c: 7.5, f: 1.5, fib: 2.8, cat: 'أطباق' },
-    { name: 'عسل نحل طبيعي', cal: 304, p: 0.3, c: 82, f: 0, fib: 0.2, cat: 'تحلية' }
-  ],
-
-  recipes: [
-    {
-      id: 'r1',
-      title: 'شوفان بالموز والمكسرات والعسل',
-      cat: 'فطور',
-      time: 10,
-      servings: 1,
-      cal: 360, p: 14, c: 54, f: 10, fib: 8,
-      tags: ['شوفان', 'حليب', 'موز', 'عسل', 'مكسرات'],
-      ingredients: ['50 جم شوفان كامل', '200 مل حليب قليل الدسم', '1 موزة شرائح', '1 ملعقة صغيرة عسل طبيعي', '10 جم لوز أو جوز'],
-      steps: ['سخّن الحليب على نار هادئة وأضف الشوفان.', 'قلّب لمدة 5–7 دقائق حتى يصبح القوام كريمياً.', 'اسكبه في طبق التقديم وزيّنه بالموز والمكسرات ورشة قرفة وعسل.']
-    },
-    {
-      id: 'r2',
-      title: 'أومليت السبانخ والطماطم بالجبنة القريش',
-      cat: 'فطور',
-      time: 12,
-      servings: 1,
-      cal: 310, p: 26, c: 9, f: 18, fib: 3,
-      tags: ['بيض', 'سبانخ', 'طماطم', 'جبنة قريش', 'زيت زيتون'],
-      ingredients: ['3 بيضات كاملة', 'كوب سبانخ طازجة مفرومة', '1 طماطم مكعبات', '50 جم جبنة قريش', '1 ملعقة صغيرة زيت زيتون + فلفل أسود'],
-      steps: ['شوّح السبانخ والطماطم في زيت الزيتون لدقيقتين.', 'اخفق البيض مع رشة ملح وفلفل واسكبه فوق الخضار.', 'أضف الجبنة القريش وغطِّ المقلاة 4 دقائق حتى ينضج تماماً.']
-    },
-    {
-      id: 'r3',
-      title: 'فول مدمس بالليمون وزيت الزيتون والخضار',
-      cat: 'فطور',
-      time: 10,
-      servings: 2,
-      cal: 295, p: 14, c: 41, f: 8, fib: 10,
-      tags: ['فول', 'طماطم', 'خيار', 'زيت زيتون', 'خبز أسمر'],
-      ingredients: ['200 جم فول مدمس', '1 طماطم مفرومة', 'عصير ليمونة كاملة + كمون', '1 ملعقة كبيرة زيت زيتون بكر', 'نصف رغيف خبز أسمر بلدي'],
-      steps: ['سخّن الفول واهرسه جزئياً مع الكمون والليمون.', 'أضف الطماطم المفرومة والبقدونس وزيت الزيتون على الوجه.', 'قدّمه مع الخيار الطازج والخبز الأسمر.']
-    },
-    {
-      id: 'r4',
-      title: 'صدور دجاج مشوية بالأعشاب مع البطاطا الحلوة',
-      cat: 'غداء',
-      time: 25,
-      servings: 1,
-      cal: 465, p: 44, c: 42, f: 11, fib: 7,
-      tags: ['دجاج', 'بطاطا حلوة', 'بروكلي', 'زيت زيتون'],
-      ingredients: ['180 جم صدر دجاج متبل بالزعتر والبابريكا والليمون', '180 جم بطاطا حلوة مكعبات', '100 جم بروكلي بالبخار', '1 ملعقة صغيرة زيت زيتون'],
-      steps: ['اشوِ البطاطا الحلوة في الفرن أو القلاية الهوائية 18 دقيقة على 200°C.', 'اشوِ صدر الدجاج على جريل ساخن 6 دقائق لكل جانب حتى ينضج.', 'اطهُ البروكلي بالبخار 5 دقائق وقدّم الطبق متوازناً.']
-    },
-    {
-      id: 'r5',
-      title: 'سلطة التونة والأفوكادو الغنية بالبروتين',
-      cat: 'غداء',
-      time: 10,
-      servings: 1,
-      cal: 380, p: 32, c: 16, f: 20, fib: 8,
-      tags: ['تونة', 'أفوكادو', 'طماطم', 'خيار', 'زيت زيتون'],
-      ingredients: ['1 علبة تونة بالماء مصفاة (120 جم)', 'نصف ثمرة أفوكادو مكعبات', '1 خيار + 1 طماطم + خس طازج', 'عصير ليمون + ملعقة صغيرة زيت زيتون'],
-      steps: ['قطّع الخضار والأفوكادو في وعاء عميق.', 'أضف التونة المصفاة وتبّل بالليمون والكمون والفلفل الأسود.', 'قلّب برفق وقدّمها فوراً لوجبة غداء سريعة ومشبعة.']
-    },
-    {
-      id: 'r6',
-      title: 'سمك سلمون مشوي مع أرز بني وسلطة خضراء',
-      cat: 'غداء',
-      time: 22,
-      servings: 1,
-      cal: 510, p: 36, c: 40, f: 21, fib: 5,
-      tags: ['سمك', 'أرز بني', 'خيار', 'طماطم', 'زيت زيتون'],
-      ingredients: ['160 جم فيليه سلمون', '150 جم أرز بني مطبوخ', 'ثوم + شبت + شرائح ليمون', 'طبق سلطة خضراء طازجة'],
-      steps: ['تبّل السلمون بالليمون والثوم والشبت واشوه 12–14 دقيقة في الفرن.', 'قدّمه بجانب الأرز البني الدافئ والسلطة الخضراء.']
-    },
-    {
-      id: 'r7',
-      title: 'شوربة العدس الأصفر الصحية بالكمون',
-      cat: 'غداء',
-      time: 30,
-      servings: 3,
-      cal: 260, p: 15, c: 42, f: 3, fib: 11,
-      tags: ['عدس', 'طماطم', 'زيت زيتون'],
-      ingredients: ['200 جم عدس أصفر مغسول', '1 جزر + 1 طماطم + 1 بصل صغير', 'كمون + كركم + ليمون للتقديم', '1 ملعقة صغيرة زيت زيتون'],
-      steps: ['اسلق العدس مع الخضار المقطعة في لتر ماء لمدة 20 دقيقة.', 'اهرس الشوربة بالخلاط اليدوي وأضف الكمون والكركم.', 'اتركها تغلي 5 دقائق وقدّمها ساخنة مع عصرة ليمون.']
-    },
-    {
-      id: 'r8',
-      title: 'وعاء الحمص والدجاج المشوي المتوسطي',
-      cat: 'غداء',
-      time: 20,
-      servings: 1,
-      cal: 490, p: 39, c: 46, f: 14, fib: 10,
-      tags: ['حمص', 'دجاج', 'خيار', 'طماطم', 'زبادي'],
-      ingredients: ['150 جم دجاج مشوي شرائح', '100 جم حمص مسلوق', 'طماطم وخيار وخس', '2 ملعقة كبيرة صوص زبادي بالليمون والنعناع'],
-      steps: ['رتّب الخضار والحمص في وعاء واسع.', 'أضف شرائح الدجاج المشوي ووزّع صوص الزبادي بالنعناع على الوجه.']
-    },
-    {
-      id: 'r9',
-      title: 'زبادي يوناني بالتوت والشوفان المحمص',
-      cat: 'عشاء',
-      time: 5,
-      servings: 1,
-      cal: 245, p: 17, c: 28, f: 7, fib: 5,
-      tags: ['زبادي', 'توت', 'شوفان', 'عسل'],
-      ingredients: ['180 جم زبادي يوناني', '60 جم توت طازج أو فراولة', '2 ملعقة كبيرة شوفان', '1 ملعقة صغيرة عسل طبيعي'],
-      steps: ['ضع الزبادي في كوب أو طبق عميق.', 'أضف التوت والشوفان والعسل وقدّمه عشاءً خفيفاً مريحاً للنوم.']
-    },
-    {
-      id: 'r10',
-      title: 'توست أسمر بالأفوكادو والبيض المسلوق',
-      cat: 'عشاء',
-      time: 10,
-      servings: 1,
-      cal: 340, p: 18, c: 27, f: 18, fib: 7,
-      tags: ['خبز أسمر', 'أفوكادو', 'بيض', 'طماطم'],
-      ingredients: ['2 شريحة توست قمح كامل', 'نصف أفوكادو مهروس بالليمون', '2 بيضة مسلوقة شرائح', 'رشة زعتر وفلفل أسود'],
-      steps: ['حمّص التوست الأسمر وادهنه بالأفوكادو المهروس.', 'رصّ شرائح البيض المسلوق مع رشة زعتر وطماطم كرزية.']
-    },
-    {
-      id: 'r11',
-      title: 'سموثي أخضر للطاقة والمناعة',
-      cat: 'مشروبات',
-      time: 5,
-      servings: 1,
-      cal: 185, p: 6, c: 34, f: 3, fib: 6,
-      tags: ['سبانخ', 'موز', 'تفاح', 'حليب'],
-      ingredients: ['حفنة سبانخ طازجة', 'نصف موزة + نصف تفاحة خضراء', '200 مل ماء بارد أو حليب لوز', 'عصرة ليمون وقطعة زنجبيل صغيرة'],
-      steps: ['ضع جميع المكونات في الخلاط واخلط 45 ثانية حتى يصبح ناعماً.', 'اشربه طازجاً قبل التمرين أو في الصباح.']
-    },
-    {
-      id: 'r12',
-      title: 'كرات الطاقة بالتمر والشوفان واللوز',
-      cat: 'سناك',
-      time: 12,
-      servings: 4,
-      cal: 145, p: 4, c: 22, f: 5, fib: 3,
-      tags: ['شوفان', 'مكسرات', 'عسل'],
-      ingredients: ['100 جم تمر منزوع النوى', '60 جم شوفان مطحون', '30 جم لوز مجروش', '1 ملعقة كبيرة كاكاو خام + قرفة'],
-      steps: ['افرم التمر مع الشوفان واللوز والكاكاو حتى تتشكل عجينة متماسكة.', 'شكّلها إلى 8 كرات متساوية واحفظها في الثلاجة (الحصة = كرتان).']
-    }
-  ],
-
-  mealPlans: {
+(function (global) {
+  const MEAL_PLANS = {
     balanced: {
-      name: 'النظام المتوازن اليومي (1900–2100 سعرة)',
+      name: { ar: 'نظام متوازن يومي (~2000 سعرة)', en: 'Balanced Daily Plan (~2000 kcal)' },
       days: [
-        { day: 'السبت', b: 'شوفان بالموز والمكسرات', l: 'صدور دجاج مشوية + بطاطا حلوة + بروكلي', s: 'تفاحة + 15 جم لوز', d: 'زبادي يوناني بالتوت' },
-        { day: 'الأحد', b: 'أومليت السبانخ بالجبنة القريش', l: 'سمك سلمون مشوي + أرز بني + سلطة', s: 'سموثي أخضر للطاقة', d: 'توست أسمر بالأفوكادو والبيض' },
-        { day: 'الاثنين', b: 'فول مدمس بالليمون وزيت الزيتون', l: 'وعاء الحمص والدجاج المشوي', s: 'كرات الطاقة بالتمر (كرتان)', d: 'سلطة خضراء مع جبنة قريش' },
-        { day: 'الثلاثاء', b: 'توست أسمر بالبيض والأفوكادو', l: 'شوربة عدس صحية + سلطة + صدر دجاج', s: 'برتقالة + زبادي طبيعي', d: 'سلطة التونة الخفيفة' },
-        { day: 'الأربعاء', b: 'شوفان بالحليب والعسل والقرفة', l: 'سمك بلطي مشوي + 5 ملاعق أرز + سلطة', s: 'موزة + 10 حبات لوز', d: 'بيضتان مسلوقتان + خيار وطماطم' },
-        { day: 'الخميس', b: 'جبنة قريش بزيت الزيتون + خبز أسمر', l: 'شاورما دجاج بيتي صحية مع سلطة', s: 'سموثي أخضر منعش', d: 'زبادي يوناني مع شوفان' },
-        { day: 'الجمعة', b: 'فول مدمس + بيضة مسلوقة + خضار', l: 'كبسة دجاج صحية قليلة الدهن + سلطة', s: '3 تمرات + قهوة عربية', d: 'شوربة خضار دافئة مع ليمون' }
+        { day: { ar: 'السبت', en: 'Saturday' }, b: { ar: 'شوفان بالحليب والموز + قهوة سعودية', en: 'Oatmeal with Milk & Banana + Saudi Coffee' }, l: { ar: 'كبسة دجاج منزوعة الجلد + سلطة دقوس', en: 'Skinless Chicken Kabsa + Fresh Dakkous' }, d: { ar: 'سلطة تونة بالأفوكادو والحمص', en: 'Avocado & Chickpea Tuna Salad' }, s: { ar: 'زبادي يوناني بالتوت + 3 تمرات', en: 'Greek Yogurt Berry Parfait + 3 Dates' } },
+        { day: { ar: 'الأحد', en: 'Sunday' }, b: { ar: 'فول مدمس بالزيت الحار وعيش بلدي', en: 'Egyptian Foul Medames + Baladi Bread' }, l: { ar: 'ملوخية بالفراخ المشوية + أرز قليل', en: 'Molokhia with Grilled Chicken + Light Rice' }, d: { ar: 'شوربة عدس أصفر + سلطة خضراء', en: 'Yellow Lentil Soup + Green Salad' }, s: { ar: 'عصير ليمون بالنعناع + مكسرات نيئة', en: 'Lemon Mint Cooler + Raw Nuts' } },
+        { day: { ar: 'الاثنين', en: 'Monday' }, b: { ar: 'عجة البيض بالسبانخ والجبن القريش', en: 'Spinach & Cottage Cheese Omelette' }, l: { ar: 'جريش نجدي باللبن الرائب + دجاج مشوي', en: 'Najdi Jareesh + Grilled Chicken' }, d: { ar: 'حواوشي دجاج صحي مشوي بالفرن', en: 'Healthy Oven Chicken Hawawshi' }, s: { ar: 'سموذي التوت والشوفان', en: 'Berry & Oat Smoothie' } },
+        { day: { ar: 'الثلاثاء', en: 'Tuesday' }, b: { ar: 'مصابيب بر بالعسل + لبن رائب', en: 'Whole-Wheat Masabeeb + Cultured Laban' }, l: { ar: 'صدر دجاج مشوي مع كينوا وخضار', en: 'Grilled Chicken with Quinoa & Veggies' }, d: { ar: 'سلمون مشوي بالليمون والبطاطا', en: 'Lemon Herb Salmon & Sweet Potato' }, s: { ar: 'عصير برتقال وجزر طبيعي', en: 'Natural Orange & Carrot Juice' } },
+        { day: { ar: 'الأربعاء', en: 'Wednesday' }, b: { ar: 'شكشوكة سعودية بالكمون وخبز بر', en: 'Saudi Shakshuka + Whole-Wheat Bread' }, l: { ar: 'طاجن بامية باللحمة قليلة الدهن + سلطة', en: 'Lean Beef Okra Tagine + Salad' }, d: { ar: 'بيتزا خضار صحية بعجينة الشوفان', en: 'Healthy Oat-Crust Veggie Pizza' }, s: { ar: 'كرات الطاقة بالتمر والشوفان (2)', en: 'Date & Oat Energy Balls (2)' } },
+        { day: { ar: 'الخميس', en: 'Thursday' }, b: { ar: 'مناقيش زعتر وجبنة + خيار وطماطم', en: 'Zaatar & Cheese Manakish + Veggies' }, l: { ar: 'قرصان سعودي بالخضار واللحم', en: 'Saudi Qursan with Veggies & Meat' }, d: { ar: 'بصارة مصرية + سلطة جرجير', en: 'Egyptian Bessara + Arugula Salad' }, s: { ar: 'عصير بطيخ منعش', en: 'Fresh Watermelon Juice' } },
+        { day: { ar: 'الجمعة', en: 'Friday' }, b: { ar: 'تميس بر وفول بالخلطة السعودية', en: 'Whole-Wheat Tamees & Saudi Foul' }, l: { ar: 'كفتة الحاتي المشوية + سلطة بلدي + أرز', en: 'Grilled Kofta El-Haty + Baladi Salad' }, d: { ar: 'فطيرة سبانخ وجبنة بالفرن + كركديه', en: 'Baked Spinach Pie + Iced Hibiscus' }, s: { ar: 'تشيز كيك صحي بالزبادي اليوناني', en: 'Healthy Greek Yogurt Cheesecake' } }
       ]
     },
-    weightloss: {
-      name: 'نظام إنقاص الوزن الصحي (1500–1650 سعرة)',
+    fatloss: {
+      name: { ar: 'نظام إنقاص الوزن الصحي (~1550 سعرة)', en: 'Healthy Fat Loss Plan (~1550 kcal)' },
       days: [
-        { day: 'السبت', b: 'أومليت سبانخ ببيضتين + خيار', l: 'سلطة التونة والأفوكادو', s: 'تفاحة خضراء', d: 'زبادي يوناني خالي الدسم + قرفة' },
-        { day: 'الأحد', b: 'جبنة قريش + طماطم + نصف رغيف أسمر', l: 'صدور دجاج مشوية + بروكلي بالبخار', s: 'خيار وجزر طازج', d: 'شوربة عدس خفيفة (طبق متوسط)' },
-        { day: 'الاثنين', b: 'شوفان بالماء والحليب الخالي (40 جم)', l: 'سمك بلطي مشوي + سلطة كبيرة', s: 'برتقالة طازجة', d: 'بيضتان مسلوقتان + خس وطماطم' },
-        { day: 'الثلاثاء', b: 'فول مدمس بالليمون بدون زيت زائد', l: 'وعاء الدجاج المشوي والخضار', s: 'سموثي سبانخ وتفاح', d: 'جبنة قريش بالنعناع وخيار' },
-        { day: 'الأربعاء', b: '2 بيض مسلوق + شريحة توست أسمر', l: 'تونة بالماء + سلطة خضراء كبيرة', s: '10 حبات لوز نيء', d: 'زبادي يوناني + توت' },
-        { day: 'الخميس', b: 'شوفان بالقرفة ونصف موزة', l: 'صدر دجاج مشوي + 100 جم بطاطا حلوة', s: 'تفاحة + شاي أخضر', d: 'سلطة خضراء مع حمص مسلوق' },
-        { day: 'الجمعة', b: 'أومليت خضار صحي', l: 'سمك مشوي + 4 ملاعق أرز بني + سلطة', s: 'كوب فراولة أو توت', d: 'زبادي بالليمون والكمون' }
+        { day: { ar: 'السبت', en: 'Saturday' }, b: { ar: 'عجة بياض البيض بالسبانخ والجبن القريش', en: 'Spinach & Cottage Cheese Omelette' }, l: { ar: 'صدر دجاج مشوي مع كينوا وخضار', en: 'Grilled Chicken with Quinoa & Veggies' }, d: { ar: 'سلطة تونة بالأفوكادو', en: 'Avocado Tuna Salad' }, s: { ar: 'شاي أخضر + ثمرة فاكهة', en: 'Green Tea + 1 Fresh Fruit' } },
+        { day: { ar: 'الأحد', en: 'Sunday' }, b: { ar: 'فول مدمس بالليمون والكمون + نصف رغيف بلدي', en: 'Foul Medames + 1/2 Baladi Bread' }, l: { ar: 'مسقعة مشوية بالفرن + سلطة خضراء', en: 'Oven-Baked Moussaka + Green Salad' }, d: { ar: 'شوربة عدس أصفر + خيار وزبادي', en: 'Yellow Lentil Soup + Yogurt' }, s: { ar: 'عصير ليمون بالنعناع بدون سكر', en: 'Sugar-Free Lemon Mint Cooler' } },
+        { day: { ar: 'الاثنين', en: 'Monday' }, b: { ar: 'زبادي يوناني بالتوت وبذور الشيا', en: 'Greek Yogurt with Berries & Chia' }, l: { ar: 'كفتة الحاتي المشوية + طبق سلطة كبير', en: 'Grilled Kofta + Large Salad' }, d: { ar: 'كبدة إسكندراني خفيفة + جرجير', en: 'Light Alexandrian Liver + Arugula' }, s: { ar: 'قهوة سعودية + 2 تمرة', en: 'Saudi Coffee + 2 Dates' } },
+        { day: { ar: 'الثلاثاء', en: 'Tuesday' }, b: { ar: 'شكشوكة سعودية بدون خبز زائد', en: 'Saudi Shakshuka (Light Bread)' }, l: { ar: 'جريش نجدي خفيف + صدر دجاج مشوي', en: 'Light Najdi Jareesh + Grilled Chicken' }, d: { ar: 'حواوشي دجاج صحي بالفرن', en: 'Healthy Oven Chicken Hawawshi' }, s: { ar: 'عصير بطيخ طبيعي', en: 'Fresh Watermelon Juice' } },
+        { day: { ar: 'الأربعاء', en: 'Wednesday' }, b: { ar: 'شوفان بالماء والحليب والقرفة', en: 'Cinnamon Oatmeal Bowl' }, l: { ar: 'ملوخية بالفراخ بدون جلد + 4 ملاعق أرز', en: 'Molokhia + Skinless Chicken + 4 tbsp Rice' }, d: { ar: 'بيتزا خضار صحية بعجينة الشوفان', en: 'Healthy Oat-Crust Veggie Pizza' }, s: { ar: 'كركديه بارد بدون سكر', en: 'Unsweetened Iced Hibiscus' } },
+        { day: { ar: 'الخميس', en: 'Thursday' }, b: { ar: '2 بيضة مسلوقة + جبن قريش وخيار', en: '2 Boiled Eggs + Cottage Cheese & Cucumber' }, l: { ar: 'سلمون مشوي بالليمون وخضار سوتيه', en: 'Lemon Grilled Salmon & Steamed Veggies' }, d: { ar: 'بصارة مصرية + سلطة طماطم', en: 'Egyptian Bessara + Tomato Salad' }, s: { ar: 'زبادي طبيعي بالقرفة', en: 'Plain Yogurt with Cinnamon' } },
+        { day: { ar: 'الجمعة', en: 'Friday' }, b: { ar: 'طعمية بالفرن (3 أقراص) + سلطة', en: 'Oven-Baked Taameya (3) + Salad' }, l: { ar: 'مرقوق سعودي بالخضار ولحم قليل الدهن', en: 'Saudi Marqooq with Veggies & Lean Meat' }, d: { ar: 'فطيرة سبانخ وجبنة خفيفة', en: 'Light Baked Spinach Pie' }, s: { ar: 'عصير برتقال وجزر طبيعي', en: 'Fresh Orange & Carrot Juice' } }
       ]
     },
     muscle: {
-      name: 'نظام بناء العضل والنشاط العالي (2400–2600 سعرة)',
+      name: { ar: 'نظام بناء العضل والرياضيين (~2550 سعرة)', en: 'Athletic Muscle Gain Plan (~2550 kcal)' },
       days: [
-        { day: 'السبت', b: '3 بيضات أومليت + شوفان بالموز واللوز', l: '220 جم دجاج مشوي + بطاطا حلوة + بروكلي', s: 'زبادي يوناني + عسل + مكسرات', d: 'تونة بالماء + 2 توست أسمر + أفوكادو' },
-        { day: 'الأحد', b: 'فول مدمس + 2 بيض مسلوق + رغيف أسمر', l: '200 جم سلمون مشوي + أرز بني + سلطة', s: 'كرات الطاقة بالتمر + حليب', d: 'جبنة قريش 150 جم + خضار وزيت زيتون' },
-        { day: 'الاثنين', b: 'شوفان 80 جم بالحليب والموز والمكسرات', l: '220 جم لحم قليل الدهن + مكرونة قمح كامل', s: 'موزة + 25 جم لوز', d: 'وعاء الحمص والدجاج المشوي' },
-        { day: 'الثلاثاء', b: 'توست أسمر بالأفوكادو و3 بيضات', l: 'دجاج مشوي + أرز بني + عدس + سلطة', s: 'سموثي موز وحليب وشوفان', d: 'زبادي يوناني + توت + بذور شيا' },
-        { day: 'الأربعاء', b: 'أومليت سبانخ وجبنة قريش + خبز أسمر', l: 'سمك مشوي 220 جم + بطاطا حلوة + خضار', s: 'تفاحة + زبدة فول سوداني طبيعية', d: 'شاورما دجاج بيتي صحية' },
-        { day: 'الخميس', b: 'شوفان بالمكسرات + بيضتان مسلوقتان', l: 'كبسة دجاج صحية عالية البروتين + سلطة', s: 'زبادي يوناني + تمر', d: 'سلطة تونة بالأفوكادو وخبز أسمر' },
-        { day: 'الجمعة', b: 'فول + 3 بيضات + جبنة قريش', l: 'مشاوي دجاج ولحم قليلة الدهن + أرز بني', s: 'كرات الطاقة + سموثي أخضر', d: 'توست أسمر بالجبنة القريش والطماطم' }
+        { day: { ar: 'السبت', en: 'Saturday' }, b: { ar: 'شوفان بالموز واللبن + عجة 3 بيضات', en: 'Oatmeal Banana Bowl + 3-Egg Omelette' }, l: { ar: 'كبسة دجاج + سلطة + زبادي', en: 'Chicken Kabsa + Salad + Yogurt' }, d: { ar: 'سلمون مشوي مع بطاطا حلوة', en: 'Grilled Salmon & Sweet Potato' }, s: { ar: 'عصير أفوكادو بالعسل والمكسرات', en: 'Avocado Honey & Nut Shake' } },
+        { day: { ar: 'الأحد', en: 'Sunday' }, b: { ar: 'تميس بر وفول + 2 بيضة مسلوقة', en: 'Whole-Wheat Tamees & Foul + 2 Eggs' }, l: { ar: 'كفتة الحاتي المشوية + أرز بسمتي + سلطة', en: 'Grilled Kofta + Basmati Rice + Salad' }, d: { ar: 'حواوشي دجاج صحي + سموذي توت وشوفان', en: 'Chicken Hawawshi + Berry Oat Smoothie' }, s: { ar: 'كرات الطاقة بالتمر والشوفان (3)', en: 'Date & Oat Energy Balls (3)' } },
+        { day: { ar: 'الاثنين', en: 'Monday' }, b: { ar: 'معصوب بر بالموز والعسل (قشطة خفيفة)', en: 'Light Whole-Wheat Masoub' }, l: { ar: 'حمام محشي فريك + ملوخية', en: 'Freekeh-Stuffed Pigeon + Molokhia' }, d: { ar: 'صدر دجاج مشوي مع كينوا وخضار', en: 'Grilled Chicken & Quinoa Bowl' }, s: { ar: 'زبادي يوناني بالمكسرات والعسل', en: 'Greek Yogurt with Nuts & Honey' } },
+        { day: { ar: 'الثلاثاء', en: 'Tuesday' }, b: { ar: 'شكشوكة سعودية (4 بيضات) + خبز بر', en: '4-Egg Saudi Shakshuka + Whole-Wheat' }, l: { ar: 'مندي دجاج بالفرن + سلطة دقوس', en: 'Oven Chicken Mandi + Dakkous' }, d: { ar: 'سلطة تونة بالأفوكادو + عيش بلدي', en: 'Avocado Tuna Salad + Baladi Bread' }, s: { ar: 'عصير مانجو طبيعي + لوز نيء', en: 'Natural Mango Juice + Raw Almonds' } },
+        { day: { ar: 'الأربعاء', en: 'Wednesday' }, b: { ar: 'مصابيب بر بالعسل + كوب حليب', en: 'Whole-Wheat Masabeeb + Milk' }, l: { ar: 'طاجن بامية باللحمة + أرز بالشعرية', en: 'Beef Okra Tagine + Rice' }, d: { ar: 'بيتزا دجاج باربكيو منزلية', en: 'Homemade BBQ Chicken Pizza' }, s: { ar: 'سموذي التوت والشوفان والبروتين', en: 'Berry Oat Protein Smoothie' } },
+        { day: { ar: 'الخميس', en: 'Thursday' }, b: { ar: 'فول مدمس بالطحينة + جبن قريش وبيض', en: 'Foul Medames + Cottage Cheese & Eggs' }, l: { ar: 'قرصان سعودي باللحم والخضار', en: 'Saudi Qursan with Meat & Veggies' }, d: { ar: 'كبدة إسكندراني + بطاطا مشوية', en: 'Alexandrian Liver + Roasted Potato' }, s: { ar: 'عصير أفوكادو بالمكسرات', en: 'Avocado Nut Shake' } },
+        { day: { ar: 'الجمعة', en: 'Friday' }, b: { ar: 'عريكة بالتمر والبر + 2 بيضة', en: 'Date Areeka + 2 Boiled Eggs' }, l: { ar: 'كبسة لحم قليلة الدهن + سلطة خضراء', en: 'Lean Lamb Kabsa + Green Salad' }, d: { ar: 'فطيرة دجاج ومشروم منزلية', en: 'Homemade Chicken Mushroom Pie' }, s: { ar: 'تشيز كيك صحي بالزبادي اليوناني', en: 'Healthy Greek Yogurt Cheesecake' } }
       ]
     }
-  },
+  };
 
-  workouts: [
+  const WORKOUTS = [
     {
       id: 'w1',
-      title: 'حرق الدهون المنزلي السريع (بدون معدات)',
-      level: 'متوسط',
-      minutes: 15,
-      kcal: 165,
-      cat: 'كارديو',
+      name: { ar: 'تنشيط الصباح وحرق الدهون (بدون معدات)', en: 'Morning Fat-Burn Activation (No Equipment)' },
+      level: { ar: 'مبتدئ / متوسط', en: 'Beginner / Intermediate' },
+      durationSec: 420,
+      caloriesBurn: 110,
       exercises: [
-        { name: 'إحماء: المشي السريع في المكان', sec: 60, tip: 'حرّك الذراعين وتنفس بانتظام.' },
-        { name: 'القفز المفتوح (Jumping Jacks)', sec: 45, tip: 'اهبط برفق على مقدمة القدم.' },
-        { name: 'رفع الركبتين العالي (High Knees)', sec: 40, tip: 'شدّ عضلات البطن وحافظ على استقامة الظهر.' },
-        { name: 'القرفصاء الهوائي (Air Squats)', sec: 45, tip: 'ادفع الوركين للخلف وحافظ على الركبتين بمحاذاة القدمين.' },
-        { name: 'متسلق الجبال (Mountain Climbers)', sec: 40, tip: 'ثبّت الكتفين فوق المعصمين وسرّع التبديل.' },
-        { name: 'تهدئة وإطالة خفيفة', sec: 60, tip: 'خذ شهيقاً عميقاً وأرخِ العضلات.' }
+        { ar: 'قفز الحبل الوهمي أو الجري في المكان — 60 ثانية', en: 'High Knees or Jump-Rope Motion — 60 sec' },
+        { ar: 'تمرين القرفصاء (Squats) بظهر مستقيم — 15 عدة', en: 'Bodyweight Squats (straight back) — 15 reps' },
+        { ar: 'تمرين الضغط (Push-ups) أو على الركبتين — 12 عدة', en: 'Push-ups (standard or knee) — 12 reps' },
+        { ar: 'تمرين البلانك (Plank) لشد البطن والظهر — 45 ثانية', en: 'Core Plank Hold — 45 sec' },
+        { ar: 'تمرين تسلق الجبال (Mountain Climbers) — 40 ثانية', en: 'Mountain Climbers — 40 sec' }
       ]
     },
     {
       id: 'w2',
-      title: 'قوة الجسم الكامل بدون معدات',
-      level: 'شامل',
-      minutes: 20,
-      kcal: 190,
-      cat: 'قوة',
+      name: { ar: 'تقوية الجسم بالكامل والعضلات في المنزل', en: 'Full-Body Home Strength Circuit' },
+      level: { ar: 'متوسط', en: 'Intermediate' },
+      durationSec: 600,
+      caloriesBurn: 165,
       exercises: [
-        { name: 'تمرين الضغط (Push-ups / أو على الركبتين)', sec: 45, tip: 'حافظ على استقامة الجسم وانزل ببطء.' },
-        { name: 'الطعن الأمامي المتبادل (Lunges)', sec: 50, tip: 'خطوة ثابتة بزاوية 90 درجة لكل ركبة.' },
-        { name: 'بلانك ثابت (Forearm Plank)', sec: 45, tip: 'شدّ البطن ولا تسمح للخصر بالهبوط.' },
-        { name: 'جسر الألوية (Glute Bridge)', sec: 45, tip: 'ارفع الوركين للأعلى وثبّت ثانية في القمة.' },
-        { name: 'سوبرمان للظهر (Superman Hold)', sec: 40, tip: 'ارفع الصدر والقدمين برفق لتقوية أسفل الظهر.' }
+        { ar: 'اندفاع أمامي للأرجل (Lunges) — 12 عدة لكل رجل', en: 'Forward Lunges — 12 reps per leg' },
+        { ar: 'ضغط واسع للصدر والكتفين — 15 عدة', en: 'Wide Push-ups — 15 reps' },
+        { ar: 'جسر الأرداف وأسفل الظهر (Glute Bridge) — 20 عدة', en: 'Glute Bridges — 20 reps' },
+        { ar: 'تمرين السوبرمان لتقوية الظهر — 15 عدة', en: 'Superman Back Extensions — 15 reps' },
+        { ar: 'بلانك جانبي لكل جهة — 30 ثانية', en: 'Side Plank Hold — 30 sec each side' }
       ]
     },
     {
       id: 'w3',
-      title: 'إطالة ومرونة صباحية ومسائية',
-      level: 'مبتدئ / للجميع',
-      minutes: 10,
-      kcal: 55,
-      cat: 'إطالة',
+      name: { ar: 'تمارين الإطالة وفك تيبّس الرقبة والظهر', en: 'Full-Body Mobility, Neck & Back Stretching' },
+      level: { ar: 'جميع المستويات', en: 'All Levels' },
+      durationSec: 360,
+      caloriesBurn: 55,
       exercises: [
-        { name: 'إطالة الرقبة والكتفين بلطف', sec: 45, tip: 'حرّك الرأس يميناً ويساراً ببطء دون شد عنيف.' },
-        { name: 'وضعية القطة والبقرة (Cat-Cow)', sec: 50, tip: 'قوّس الظهر مع الزفير وافرده مع الشهيق.' },
-        { name: 'وضعية الطفل للاسترخاء (Child Pose)', sec: 60, tip: 'مدّ الذراعين للأمام وتنفس بعمق لراحة أسفل الظهر.' },
-        { name: 'إطالة العضلة الخلفية للفخذ', sec: 50, tip: 'اجلس ومدّ الساقين للأمام وانحنِ برفق.' },
-        { name: 'تنفس عميق (4-4-6) للاسترخاء', sec: 60, tip: 'شهيق 4 ثوانٍ، حبس 4، زفير بطيء 6 ثوانٍ.' }
+        { ar: 'إطالة الرقبة يميناً ويساراً برفق — 40 ثانية', en: 'Gentle Neck Side Tilts — 40 sec' },
+        { ar: 'تمرين القطة والجمل لمرونة العمود الفقري — 60 ثانية', en: 'Cat-Cow Spine Mobility — 60 sec' },
+        { ar: 'وضعية الطفل لإراحة أسفل الظهر — 60 ثانية', en: 'Child’s Pose Lower-Back Release — 60 sec' },
+        { ar: 'إطالة عضلات الفخذ الخلفية والسمانة — 60 ثانية', en: 'Hamstring & Calf Stretch — 60 sec' },
+        { ar: 'تنفس عميق (شهيق 4 ثوانٍ، زفير 6 ثوانٍ) — 60 ثانية', en: 'Deep Calm Breathing (4s in, 6s out) — 60 sec' }
       ]
     },
     {
       id: 'w4',
-      title: 'شد البطن والكور (Core Focus)',
-      level: 'متوسط',
-      minutes: 12,
-      kcal: 110,
-      cat: 'بطن وكور',
+      name: { ar: 'تحدي الكارديو واللياقة السريع (HIIT)', en: 'Quick Home HIIT Cardio Booster' },
+      level: { ar: 'متقدم / متوسط', en: 'Intermediate / Advanced' },
+      durationSec: 480,
+      caloriesBurn: 180,
       exercises: [
-        { name: 'الدراجة الهوائية للبطن (Bicycle Crunches)', sec: 45, tip: 'حرّك المرفق نحو الركبة المقابلة بتحكم.' },
-        { name: 'رفع الساقين البطيء (Leg Raises)', sec: 40, tip: 'أبقِ أسفل الظهر ملامساً للأرض.' },
-        { name: 'بلانك جانبي (يمين ثم يسار)', sec: 60, tip: '30 ثانية لكل جانب لتقوية الخصر.' },
-        { name: 'اللمس المتبادل للكعبين', sec: 45, tip: 'تنفس بانتظام دون شد الرقبة.' }
+        { ar: 'قفز النجمة (Jumping Jacks) — 45 ثانية', en: 'Jumping Jacks — 45 sec' },
+        { ar: 'سكوات سريع متوازن — 45 ثانية', en: 'Tempo Squats — 45 sec' },
+        { ar: 'بيربيز مخفف (Step-Back Burpees) — 40 ثانية', en: 'Low-Impact Step Burpees — 40 sec' },
+        { ar: 'دراجة البطن (Bicycle Crunches) — 45 ثانية', en: 'Bicycle Crunches — 45 sec' },
+        { ar: 'تهدئة بالمشي في المكان وشرب الماء — 60 ثانية', en: 'Cool-Down Walk & Hydrate — 60 sec' }
       ]
     }
-  ],
+  ];
 
-  careRoutines: {
-    skincare: {
-      types: {
-        combination: 'البشرة المختلطة (توازن بين المنطقة الدهنية والخدود)',
-        oily: 'البشرة الدهنية (تحكم باللمعان والمسام بدون جفاف)',
-        dry: 'البشرة الجافة (ترطيب عميق وتقوية حاجز البشرة)',
-        sensitive: 'البشرة الحساسة (تهدئة لطيفة وخالية من العطور)',
-        normal: 'البشرة العادية (حفاظ يومي على النضارة والإشراق)'
-      },
-      morning: [
-        { id: 'sk_m1', title: 'غسول لطيف مناسب لنوع البشرة', desc: 'بماء فاتر لمدة 40 ثانية لإزالة الزيوت الليلية دون تجفيف.' },
-        { id: 'sk_m2', title: 'سيروم مرطب أو فيتامين C للنضارة', desc: '3 قطرات على بشرة رطبة قليلاً لتوحيد اللون والحماية.' },
-        { id: 'sk_m3', title: 'كريم مرطب خفيف يوازن الرطوبة', desc: 'يُوزع بلطف على الوجه والرقبة.' },
-        { id: 'sk_m4', title: 'واقي شمس SPF 50+ واسع الطيف', desc: 'خطوة أساسية يومياً قبل الخروج بـ 15 دقيقة مع التجديد.' }
+  const SKINCARE_ROUTINES = {
+    oily: {
+      label: { ar: 'البشرة الدهنية', en: 'Oily Skin' },
+      am: [
+        { id: 'sk_o_am1', ar: 'غسول رغوي لطيف خالٍ من الزيوت (ساليسيليك أو نياسيناميد)', en: 'Gentle foaming oil-free cleanser (salicylic or niacinamide)' },
+        { id: 'sk_o_am2', ar: 'تونر موازن للمسام بدون كحول قاسٍ', en: 'Alcohol-free pore-balancing toner' },
+        { id: 'sk_o_am3', ar: 'مرطب جل خفيف مائي (Oil-Free Gel)', en: 'Lightweight oil-free water-gel moisturizer' },
+        { id: 'sk_o_am4', ar: 'واقي شمس بلمسة جافة (SPF 50+ Dry Touch)', en: 'Matte dry-touch sunscreen (SPF 50+)' }
       ],
-      evening: [
-        { id: 'sk_e1', title: 'تنظيف عميق لطيف لإزالة واقي الشمس والأتربة', desc: 'غسل الوجه جيداً وتجفيفه بالتربيت بمنشفة نظيفة.' },
-        { id: 'sk_e2', title: 'عناية ليلية مرممة (نياسيناميد أو مرطب مهدئ)', desc: 'يدعم تجديد خلايا البشرة أثناء النوم.' },
-        { id: 'sk_e3', title: 'ترطيب محيط العين والشفاه', desc: 'مرطب لطيف للشفاه لمنع التشقق وجفاف الليل.' }
+      pm: [
+        { id: 'sk_o_pm1', ar: 'تنظيف عميق لإزالة واقي الشمس والدهون الزائدة', en: 'Thorough evening cleanse to remove SPF and sebum' },
+        { id: 'sk_o_pm2', ar: 'سيروم نياسيناميد 5% لتنظيم الإفرازات الدهنية', en: '5% Niacinamide serum to balance oil production' },
+        { id: 'sk_o_pm3', ar: 'مرطب جل ليلي خفيف لا يسد المسام', en: 'Non-comedogenic lightweight night gel' }
       ]
     },
-    bodycare: {
-      morning: [
-        { id: 'bc_m1', title: 'ترطيب الجسم بعد الاستحمام مباشرة (قاعدة الـ 3 دقائق)', desc: 'وضع اللوشن والبشرة رطبة قليلاً لحبس الترطيب طوال اليوم.' },
-        { id: 'bc_m2', title: 'العناية باليدين والأظافر', desc: 'كريم يدين سريع الامتصاص مع حماية من الشمس عند القيادة.' },
-        { id: 'bc_m3', title: 'شرب الماء لدعم مرونة الجلد', desc: 'الترطيب الداخلي ينعكس مباشرة على نضارة الجسم.' }
+    dry: {
+      label: { ar: 'البشرة الجافة', en: 'Dry Skin' },
+      am: [
+        { id: 'sk_d_am1', ar: 'غسول كريمي مرطب بدون سلفات', en: 'Sulfate-free hydrating cream cleanser' },
+        { id: 'sk_d_am2', ar: 'سيروم هيالورونيك أسيد على بشرة رطبة', en: 'Hyaluronic acid serum on damp skin' },
+        { id: 'sk_d_am3', ar: 'كريم مرطب غني بالسيراميد والبانثينول', en: 'Ceramide & panthenol rich moisturizer' },
+        { id: 'sk_d_am4', ar: 'واقي شمس مرطب SPF 50+', en: 'Moisturizing sunscreen SPF 50+' }
       ],
-      evening: [
-        { id: 'bc_e1', title: 'ترطيب الكوعين والركبتين والقدمين', desc: 'كريم غني باليوريا أو زبدة الشيا لنعومة فائقة.' },
-        { id: 'bc_e2', title: 'تقشير جسم لطيف (مرتين أسبوعياً فقط)', desc: 'إزالة الخلايا الميتة وتنشيط الدورة الدموية دون خشونة.' },
-        { id: 'bc_e3', title: 'تمشيط وتدليك فروة الرأس 3 دقائق', desc: 'ينشط الدورة الدموية ويخفف توتر نهاية اليوم.' }
+      pm: [
+        { id: 'sk_d_pm1', ar: 'تنظيف لطيف بماء فاتر (تجنب الماء الساخن)', en: 'Gentle lukewarm cleanse (avoid hot water)' },
+        { id: 'sk_d_pm2', ar: 'سيروم ترطيب + كريم ليلي غني لإصلاح حاجز البشرة', en: 'Hydrating serum + barrier-repair night cream' },
+        { id: 'sk_d_pm3', ar: 'مرطب شفاه طبيعي قبل النوم', en: 'Nourishing lip balm before bed' }
       ]
     },
-    hygiene: {
-      morning: [
-        { id: 'hy_m1', title: 'استحمام صباحي منعش بماء فاتر', desc: 'تنظيف الجسم بغسول متوازن الحموضة (pH 5.5) وتجفيف الثنيات جيداً.' },
-        { id: 'hy_m2', title: 'مزيل عرق طبيعي أو لطيف على بشرة جافة', desc: 'يُوضع بعد التجفيف الكامل لانتعاش يدوم طوال اليوم.' },
-        { id: 'hy_m3', title: 'ملابس قطنية نظيفة وتهوية جيدة', desc: 'القطن يقلل التعرق والاحتكاك ويحافظ على صحة الجلد.' }
+    combination: {
+      label: { ar: 'البشرة المختلطة', en: 'Combination Skin' },
+      am: [
+        { id: 'sk_c_am1', ar: 'غسول جل لطيف متوازن لـ T-Zone والخدين', en: 'Balanced gentle gel cleanser for T-zone & cheeks' },
+        { id: 'sk_c_am2', ar: 'سيروم فيتامين C للنضارة وحماية البشرة', en: 'Vitamin C serum for glow & antioxidant protection' },
+        { id: 'sk_c_am3', ar: 'مرطب لوشن خفيف متوازن', en: 'Balanced lightweight lotion moisturizer' },
+        { id: 'sk_c_am4', ar: 'واقي شمس خفيف سريع الامتصاص SPF 50+', en: 'Fast-absorbing light sunscreen SPF 50+' }
       ],
-      evening: [
-        { id: 'hy_e1', title: 'غسل اليدين والقدمين جيداً بعد العودة للمنزل', desc: 'مع التجفيف الكامل بين الأصابع لمنع الرطوبة.' },
-        { id: 'hy_e2', title: 'استحمام سريع بعد التمرين الرياضي', desc: 'إزالة العرق فوراً يحمي البشرة من انسداد المسام.' },
-        { id: 'hy_e3', title: 'تبديل المنشفة الشخصية وغطاء الوسادة بانتظام', desc: 'كل 3–4 أيام للحفاظ على نظافة البشرة والجسم.' }
+      pm: [
+        { id: 'sk_c_pm1', ar: 'غسول لطيف مساءً لإزالة الأتربة وواقي الشمس', en: 'Gentle evening cleanse to remove dust and SPF' },
+        { id: 'sk_c_pm2', ar: 'نياسيناميد أو مقشر لطيف مرتين أسبوعياً', en: 'Niacinamide or gentle exfoliant 2x/week' },
+        { id: 'sk_c_pm3', ar: 'مرطب متوازن + كريم خفيف لمحيط العين', en: 'Balanced moisturizer + light eye cream' }
       ]
     },
-    dental: {
-      morning: [
-        { id: 'dn_m1', title: 'تفريش الأسنان دقيقتين بمعجون بالفلورايد', desc: 'استخدم المؤقت الذكي (30 ثانية لكل ربع) بزاوية 45 درجة ولطف.' },
-        { id: 'dn_m2', title: 'تنظيف اللسان بلطف', desc: 'يزيل البكتيريا المسببة لرائحة الفم الصباحية.' },
-        { id: 'dn_m3', title: 'المضمضة بالماء بعد القهوة أو الوجبات', desc: 'يقلل التصبغات ويحافظ على توازن حموضة الفم.' }
+    sensitive: {
+      label: { ar: 'البشرة الحساسة', en: 'Sensitive Skin' },
+      am: [
+        { id: 'sk_s_am1', ar: 'غسول طبي خالٍ تماماً من العطور والكحول', en: 'Fragrance-free, alcohol-free soothing cleanser' },
+        { id: 'sk_s_am2', ar: 'مرطب مهدّئ بالسيكا (Centella) والبانثينول', en: 'Soothing Centella & panthenol moisturizer' },
+        { id: 'sk_s_am3', ar: 'واقي شمس معدني لطيف (Zinc Oxide SPF 50)', en: 'Gentle mineral sunscreen (Zinc Oxide SPF 50)' }
       ],
-      evening: [
-        { id: 'dn_e1', title: 'استخدام الخيط الطبي بين جميع الأسنان', desc: 'يزيل البقايا العالقة التي لا تصل إليها الفرشاة قبل النوم.' },
-        { id: 'dn_e2', title: 'تفريش ليلي كامل دقيقتين بدون استعجال', desc: 'أهم تفريش في اليوم لحماية المينا واللثة أثناء النوم.' },
-        { id: 'dn_e3', title: 'غسول فم خالٍ من الكحول (اختياري)', desc: 'لمدة 30 ثانية لانتعاش وحماية إضافية للثة.' }
+      pm: [
+        { id: 'sk_s_pm1', ar: 'تنظيف لطيف بماء بارد أو فاتر دون فرك', en: 'Gentle cool/lukewarm wash without scrubbing' },
+        { id: 'sk_s_pm2', ar: 'كريم مهدئ ومجدد لحاجز البشرة فقط', en: 'Calming barrier-repair cream only' }
       ]
     }
-  }
-};
+  };
+
+  const BODYCARE_ITEMS = [
+    { id: 'bc1', period: 'am', ar: 'ترطيب الجسم خلال 3 دقائق بعد الاستحمام لحبس الرطوبة', en: 'Moisturize within 3 minutes after showering to lock in hydration' },
+    { id: 'bc2', period: 'am', ar: 'تطبيق واقي شمس على اليدين والرقبة والمناطق المكشوفة', en: 'Apply sunscreen to hands, neck, and exposed areas' },
+    { id: 'bc3', period: 'am', ar: 'شرب 8 أكواب ماء يومياً لمرونة ونضارة الجلد من الداخل', en: 'Drink 8+ cups of water daily for skin elasticity' },
+    { id: 'bc4', period: 'pm', ar: 'ترطيب الكوعين والركبتين والقدمين بكريم يوريا أو زبدة الشيا', en: 'Nourish elbows, knees, and heels with shea butter or urea cream' },
+    { id: 'bc5', period: 'pm', ar: 'تدليك اليدين والأظافر بزيت لوز أو كريم مرطب قبل النوم', en: 'Massage hands and cuticles with moisturizer before sleep' },
+    { id: 'bc6', period: 'weekly', ar: 'تقشير لطيف للجسم مرة إلى مرتين أسبوعياً (قهوة أو سكر وزيت زيتون)', en: 'Gentle body exfoliation 1–2x/week (sugar/coffee & olive oil)' },
+    { id: 'bc7', period: 'weekly', ar: 'حمام دافئ مريح للعضلات مع العناية بالأظافر وتقليمها', en: 'Relaxing warm bath and neat nail care' }
+  ];
+
+  const HYGIENE_ITEMS = [
+    { id: 'hy1', period: 'am', ar: 'استحمام صباحي منعش بماء فاتر وغسول لطيف متوازن الحموضة', en: 'Refreshing morning shower with lukewarm water & pH-balanced wash' },
+    { id: 'hy2', period: 'am', ar: 'تجفيف الجسم جيداً خاصة بين الأصابع وثنايا الجلد', en: 'Dry skin thoroughly, especially between toes and folds' },
+    { id: 'hy3', period: 'am', ar: 'استخدام مزيل عرق لطيف خالٍ من الكحول على بشرة نظيفة وجافة', en: 'Apply alcohol-free deodorant to clean, dry skin' },
+    { id: 'hy4', period: 'am', ar: 'ارتداء ملابس قطنية نظيفة تسمح بتنفس الجلد', en: 'Wear clean breathable cotton clothes' },
+    { id: 'hy5', period: 'pm', ar: 'غسل اليدين بالماء والصابون 20 ثانية قبل الأكل وبعد العودة للمنزل', en: 'Wash hands for 20 seconds before meals and after returning home' },
+    { id: 'hy6', period: 'pm', ar: 'استحمام مسائي خفيف بعد التمارين لإزالة العرق ومنع الحبوب', en: 'Quick post-workout evening shower to clear sweat and prevent breakouts' },
+    { id: 'hy7', period: 'weekly', ar: 'تغيير غطاء الوسادة والمناشف بانتظام (مرتين أسبوعياً)', en: 'Change pillowcases and bath towels regularly (twice weekly)' }
+  ];
+
+  const DENTAL_ITEMS = [
+    { id: 'dn1', period: 'am', ar: 'تفريش الأسنان صباحاً لمدة دقيقتين كاملتين بفرشاة ناعمة ومعجون بالفلورايد', en: 'Brush for a full 2 minutes in the morning with soft bristles & fluoride paste' },
+    { id: 'dn2', period: 'am', ar: 'تنظيف اللسان برفق لإزالة البكتيريا ومنع رائحة الفم', en: 'Gently clean the tongue to remove bacteria and keep breath fresh' },
+    { id: 'dn3', period: 'am', ar: 'المضمضة بالماء بعد القهوة أو العصائر الحمضية لحماية المينا', en: 'Rinse with water after coffee or acidic drinks to protect enamel' },
+    { id: 'dn4', period: 'pm', ar: 'استخدام خيط الأسنان الطبي مساءً لتنظيف ما بين الأسنان', en: 'Floss every evening to clean between teeth' },
+    { id: 'dn5', period: 'pm', ar: 'تفريش مسائي لمدة دقيقتين قبل النوم مباشرة (الأهم على الإطلاق)', en: 'Full 2-minute bedtime brushing (the most important brush of the day)' },
+    { id: 'dn6', period: 'pm', ar: 'غسول فم لطيف خالٍ من الكحول (انتظر 30 دقيقة بعد التفريش)', en: 'Alcohol-free mouthwash (wait 30 mins after brushing)' },
+    { id: 'dn7', period: 'weekly', ar: 'تغيير فرشاة الأسنان كل 3 أشهر وزيارة طبيب الأسنان كل 6 أشهر', en: 'Replace toothbrush every 3 months and schedule dental checkups every 6 months' }
+  ];
+
+  const SCANNER_FOOD_PRESETS = [
+    { id: 'sf1', ar: 'طبق كبسة دجاج سعودية', en: 'Saudi Chicken Kabsa Plate', cal: 620, pro: 38, carb: 68, fat: 20, verdict: 'moderate' },
+    { id: 'sf2', ar: 'طبق كشري مصري متوسط', en: 'Medium Egyptian Koshary', cal: 580, pro: 19, carb: 98, fat: 12, verdict: 'moderate' },
+    { id: 'sf3', ar: 'صدر دجاج مشوي مع سلطة وأرز', en: 'Grilled Chicken with Salad & Rice', cal: 460, pro: 44, carb: 42, fat: 11, verdict: 'beneficial' },
+    { id: 'sf4', ar: 'شريحتان بيتزا مارجريتا', en: '2 Slices Margherita Pizza', cal: 480, pro: 20, carb: 62, fat: 16, verdict: 'moderate' },
+    { id: 'sf5', ar: 'رغيف حواوشي بلدي', en: 'Baladi Beef Hawawshi', cal: 520, pro: 30, carb: 44, fat: 24, verdict: 'moderate' },
+    { id: 'sf6', ar: 'طبق فول مدمس + عيش بلدي', en: 'Foul Medames + Baladi Bread', cal: 330, pro: 17, carb: 42, fat: 11, verdict: 'beneficial' },
+    { id: 'sf7', ar: 'علبة مشروب غازي + شيبس', en: 'Soda Can + Potato Chips', cal: 440, pro: 4, carb: 66, fat: 18, verdict: 'harmful' },
+    { id: 'sf8', ar: 'قطعة كنافة أو بسبوسة', en: 'Kunafa or Basbousa Piece', cal: 370, pro: 6, carb: 53, fat: 15, verdict: 'harmful' },
+    { id: 'sf9', ar: 'كوب شوفان بالموز والحليب', en: 'Oatmeal Banana Milk Bowl', cal: 340, pro: 14, carb: 52, fat: 8, verdict: 'beneficial' },
+    { id: 'sf10', ar: 'كوب عصير مانجو أو برتقال طبيعي', en: 'Fresh Natural Mango/Orange Juice', cal: 130, pro: 2, carb: 31, fat: 0, verdict: 'beneficial' }
+  ];
+
+  const FRIDGE_QUICK_ITEMS = [
+    { ar: 'دجاج', en: 'Chicken' }, { ar: 'لحم', en: 'Meat' }, { ar: 'بيض', en: 'Eggs' },
+    { ar: 'شوفان', en: 'Oats' }, { ar: 'أرز', en: 'Rice' }, { ar: 'فول', en: 'Fava Beans' },
+    { ar: 'عدس', en: 'Lentils' }, { ar: 'طماطم', en: 'Tomatoes' }, { ar: 'سبانخ', en: 'Spinach' },
+    { ar: 'باذنجان', en: 'Eggplant' }, { ar: 'ملوخية', en: 'Molokhia' }, { ar: 'بامية', en: 'Okra' },
+    { ar: 'دقيق', en: 'Flour' }, { ar: 'جبنة', en: 'Cheese' }, { ar: 'زبادي', en: 'Yogurt' },
+    { ar: 'تمر', en: 'Dates' }, { ar: 'موز', en: 'Banana' }, { ar: 'مانجو', en: 'Mango' },
+    { ar: 'ليمون', en: 'Lemon' }, { ar: 'تونة', en: 'Tuna' }, { ar: 'سلمون', en: 'Salmon' }
+  ];
+
+  global.TawazonData = {
+    MEAL_PLANS,
+    WORKOUTS,
+    SKINCARE_ROUTINES,
+    BODYCARE_ITEMS,
+    HYGIENE_ITEMS,
+    DENTAL_ITEMS,
+    SCANNER_FOOD_PRESETS,
+    FRIDGE_QUICK_ITEMS
+  };
+})(window);

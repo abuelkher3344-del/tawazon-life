@@ -1,7 +1,7 @@
 {
   "name": "توازن الحياة بين الأكل الصحي والرياضة — Tawazon Life",
   "short_name": "توازن الحياة",
-  "description": "المنصة المتكاملة فائقة السرعة للأكل الصحي، الطبخ والوصفات، حاسبة السعرات والماكروز، الكاميرا والماسح الضوئي، الرياضة المنزلية، والعناية اليومية بالبشرة والجسم والأسنان — تعمل أونلاين وأوفلاين 100%.",
+  "description": "المنصة المتكاملة فائقة السرعة ثنائية اللغة (عربي/إنجليزي) والمقروءة والمسموعة: مكتبة وصفات هائلة (سعودي ومصري وبيتزا وفطائر وحواوشي وعصائر وحلويات بالسعرات)، تحليل المأكولات والمشروبات (النافع والضار)، الكاميرا والماسح الضوئي، الحاسبة المتطورة، الرياضة المنزلية، والعناية بالبشرة والجسم ونظافة الجسم والأسنان — أوفلاين 100%.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
@@ -9,7 +9,7 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f4f8f6",
-  "theme_color": "#0f766e",
+  "theme_color": "#0d9488",
   "categories": ["health", "fitness", "food", "lifestyle"],
   "icons": [
     {
@@ -33,27 +33,27 @@
   ],
   "shortcuts": [
     {
+      "name": "مكتبة الوصفات والسعرات",
+      "short_name": "الوصفات",
+      "url": "./index.html#recipes",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "تحليل الأكل والمشروبات (النافع والضار)",
+      "short_name": "التحليل",
+      "url": "./index.html#analysis",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "الكاميرا والماسح الضوئي",
       "short_name": "الماسح",
       "url": "./index.html#scanner",
       "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "حاسبة السعرات والماكروز",
+      "name": "الحاسبة المتطورة",
       "short_name": "الحاسبة",
       "url": "./index.html#calculator",
-      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "الطبخ والوصفات الصحية",
-      "short_name": "الوصفات",
-      "url": "./index.html#recipes",
-      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "الرياضة والتمارين المنزلية",
-      "short_name": "الرياضة",
-      "url": "./index.html#fitness",
       "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

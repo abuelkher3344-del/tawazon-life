@@ -93,6 +93,20 @@
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     },
 
+    loadSync() {
+      let state = null;
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw) state = JSON.parse(raw);
+      } catch (_) {}
+      const merged = deepMerge(this.getDefaultState(), state || {});
+      const today = new Date().toISOString().slice(0, 10);
+      if (merged.dailyLog.date !== today) {
+        merged.dailyLog = { date: today, meals: [], waterCups: 0, workoutMinutes: 0, steps: 0, sleepHours: 7.5, sleepQuality: 'جيد' };
+      }
+      return merged;
+    },
+
     async load() {
       let state = null;
       try {

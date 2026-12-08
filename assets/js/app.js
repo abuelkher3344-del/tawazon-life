@@ -1,1598 +1,1551 @@
 /* ============================================================
-   توازن الحياة بين الأكل الصحي والرياضة — Tawazon Life v1.1.0
-   Full Bilingual AR/EN • Read & Listen Audio • 100% Offline PWA
+   Tawazon Life v2.0 — Ultra-Fast Offline-First Bilingual SPA
+   All 11 Views • 62+ Recipes • Food & Drinks Analysis • Scanner
+   4-Mode Calculator • Meal Plans • Fitness • 4 Care & Hygiene Views
    ============================================================ */
 (function () {
-  const DATA = window.TAWAZON_DATA;
-  const I18N = window.TAWAZON_I18N;
-  const AUDIO = window.TawazonAudio;
-  const STORAGE = window.TawazonStorage;
+  const Ico = window.TawazonIcons;
+  const I18n = window.TawazonI18n;
+  const Audio = window.TawazonAudio;
+  const Store = window.TawazonStorage;
+  const Data = window.TawazonData;
+  const RECIPES = window.TAWAZON_RECIPES || [];
+  const ANALYSIS = window.TAWAZON_ANALYSIS || [];
 
-  let state = STORAGE.getDefaultState();
+  let state = null;
   let currentView = 'home';
-  let activeCalcTab = 'macros';
-  let activeScanTab = 'fridge';
-  let activeRecipeCat = 'الكل';
-  let recipeSearch = '';
-  let activeRecipeId = null;
 
-  // Timers
-  let cookTimer = { sec: 0, running: false, interval: null, label: '' };
-  let workTimer = { workoutId: 'w1', stepIdx: 0, sec: 60, running: false, interval: null };
-  let brushTimer = { sec: 120, running: false, interval: null };
+  // View-local UI states
+  const ui = {
+    recipeSearch: '',
+    recipeCuisine: 'all',
+    recipeMeal: 'all',
+    recipePop: 'all',
+    openRecipes: new Set(),
+    analysisSearch: '',
+    analysisVerdict: 'all',
+    analysisCat: 'all',
+    calcMode: 'macros',
+    quickExpr: '',
+    scannerMode: 'fridge',
+    scannerImageData: null,
+    scannerEnhanced: false,
+    cameraStream: null,
+    editingNoteId: null,
+    activeTimer: null,
+    timerInterval: null,
+    dentalSec: 120,
+    dentalInterval: null,
+    workoutTimerSec: 0,
+    workoutInterval: null,
+    workoutActiveId: null
+  };
 
-  // Camera state
-  let cameraStream = null;
-  let capturedImageUrl = '';
-  let scanEnhanced = false;
-  let quickExpr = '';
-
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-
-  function lang() { return state.settings.language === 'en' ? 'en' : 'ar'; }
+  function lang() { return (state && state.settings && state.settings.language) || 'ar'; }
   function isEn() { return lang() === 'en'; }
-  function t(key) { return (I18N[lang()] && I18N[lang()][key]) || I18N.ar[key] || key; }
+  function L(obj) { return obj ? (obj[lang()] || obj.ar || '') : ''; }
+  function t(key) { return I18n.t(key, lang()); }
 
-  function speechLangForText(forced) {
-    if (forced) return forced;
-    const pref = state.settings.speechLang || 'auto';
-    return pref === 'auto' ? lang() : pref;
-  }
-
-  function esc(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function persist() { STORAGE.save(state); }
-
-  // ==================== Bilingual Data Helpers ====================
-  function locRecipe(r) {
-    if (!isEn()) return r;
-    const en = I18N.enData.recipes[r.id];
-    return en ? { ...r, title: en.title, catLabel: I18N.enData.recipeCats[r.cat] || r.cat, ingredients: en.ingredients, steps: en.steps } : { ...r, catLabel: r.cat };
-  }
-  function locFoodName(idx) {
-    return isEn() && I18N.enData.foods[idx] ? I18N.enData.foods[idx] : DATA.foodsDB[idx].name;
-  }
-  function locFridge(ing) {
-    return isEn() ? (I18N.enData.fridgeMap[ing] || ing) : ing;
-  }
-  function locMealPlan(key) {
-    return isEn() ? I18N.enData.mealPlans[key] : DATA.mealPlans[key];
-  }
-  function locWorkout(w) {
-    if (!isEn()) return w;
-    const en = I18N.enData.workouts[w.id];
-    if (!en) return w;
-    return {
-      ...w,
-      title: en.title,
-      level: en.level,
-      cat: en.cat,
-      exercises: w.exercises.map((ex, i) => ({ ...ex, name: en.exercises[i]?.name || ex.name, tip: en.exercises[i]?.tip || ex.tip }))
-    };
-  }
-  function locCareItem(item) {
-    if (!isEn()) return item;
-    const en = I18N.enData.care.items[item.id];
-    return en ? { ...item, title: en[0], desc: en[1] } : item;
-  }
-  function locSkinTypes() {
-    return isEn() ? I18N.enData.care.skinTypes : DATA.careRoutines.skincare.types;
-  }
-
-  // ==================== Offline Web Audio Chime & Read/Listen ====================
-  function playChime(freq = 660, duration = 0.18) {
-    if (!state.settings.soundEnabled) return;
+  function beep(freq = 660, dur = 120) {
+    if (!state || !state.settings.soundEnabled) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.frequency.value = freq;
+      gain.gain.value = 0.08;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + duration);
+      setTimeout(() => { osc.stop(); ctx.close(); }, dur);
     } catch (_) {}
   }
 
-  function listenContent(title, text, explicitLang) {
-    const useLang = speechLangForText(explicitLang);
-    const ok = AUDIO.speak({
-      title,
-      text,
-      lang: useLang,
-      speed: Number(state.settings.speechRate || 1.0)
-    });
-    if (!ok) {
-      toast(isEn() ? 'Speech synthesis is not supported on this browser.' : 'النطق الصوتي غير مدعوم في هذا المتصفح.');
-    }
-  }
-
-  function updateAudioBar(as) {
-    const bar = $('#audioPlayerBar');
-    if (!bar) return;
-    bar.classList.toggle('active', as.isPlaying);
-    if (!as.isPlaying) return;
-    $('#audioBarTitle').textContent = as.title || t('playerTitle');
-    const langTag = as.lang === 'en' ? 'EN' : 'AR';
-    const prog = as.total > 1 ? ` • ${as.index + 1}/${as.total}` : '';
-    $('#audioBarMeta').textContent = `${langTag} • ${as.rate.toFixed(1)}x${prog}`;
-    $('#audioSpeedBtn').textContent = `${as.rate.toFixed(1)}x`;
-    $('#audioPauseBtn').textContent = as.isPaused ? '▶️' : '⏸️';
-  }
-
   let toastTimer = null;
-  function toast(msg) {
-    const el = $('#toast');
+  function showToast(msg) {
+    const el = document.getElementById('toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
-  // ==================== Apply Settings, Language & Theme ====================
-  function applyI18nShell() {
-    document.documentElement.setAttribute('lang', lang());
-    document.documentElement.setAttribute('dir', isEn() ? 'ltr' : 'rtl');
-    document.title = isEn()
-      ? 'Tawazon Life — Healthy Eating, Recipes, Fitness & Daily Care'
-      : 'توازن الحياة بين الأكل الصحي والرياضة — Tawazon Life';
-
-    $$('[data-i18n]').forEach((el) => {
-      const k = el.getAttribute('data-i18n');
-      if (t(k)) el.textContent = t(k);
+  function speakText(title, text) {
+    const sLang = state.settings.speechLang === 'auto' ? lang() : state.settings.speechLang;
+    const ok = Audio.speak({
+      title,
+      text,
+      lang: sLang,
+      speed: state.settings.speechRate || 1.0
     });
-
-    const qLang = $('#quickLangBtn');
-    if (qLang) qLang.textContent = isEn() ? 'عربي' : 'EN';
-    const setLang = $('#setLangSelect');
-    if (setLang) setLang.value = lang();
-  }
-
-  function applySettings() {
-    const s = state.settings;
-    applyI18nShell();
-    document.documentElement.setAttribute('data-theme', s.theme === 'dark' ? 'dark' : 'light');
-    document.documentElement.setAttribute('data-font', s.fontSize || 'normal');
-    document.documentElement.setAttribute('data-contrast', s.highContrast ? 'high' : 'normal');
-
-    const metaTheme = $('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', s.theme === 'dark' ? '#0a1412' : '#0f766e');
-
-    const qBtn = $('#quickThemeBtn');
-    if (qBtn) qBtn.textContent = s.theme === 'dark' ? '☀️' : '🌙';
-    const setThemeBtn = $('#setThemeBtn');
-    if (setThemeBtn) setThemeBtn.textContent = s.theme === 'dark' ? t('toLight') : t('toDark');
-
-    if ($('#setFontSize')) $('#setFontSize').value = s.fontSize || 'normal';
-    if ($('#setHighContrast')) $('#setHighContrast').checked = !!s.highContrast;
-    if ($('#setSoundEnabled')) $('#setSoundEnabled').checked = !!s.soundEnabled;
-    if ($('#setSpeechLang')) $('#setSpeechLang').value = s.speechLang || 'auto';
-    if ($('#setSpeechRate')) $('#setSpeechRate').value = s.speechRate || 1.0;
-    if ($('#speechRateVal')) $('#speechRateVal').textContent = Number(s.speechRate || 1.0).toFixed(1);
-    if ($('#setWaterReminders')) $('#setWaterReminders').checked = !!s.waterReminders;
-    updateNetworkBadge();
-  }
-
-  function setLanguage(newLang) {
-    state.settings.language = newLang === 'en' ? 'en' : 'ar';
-    AUDIO.stop();
-    applySettings();
-    persist();
-    renderView(currentView);
-    playChime(600, 0.1);
-    toast(isEn() ? '🌐 Switched to English (LTR)' : '🌐 تم التبديل إلى اللغة العربية (RTL)');
-  }
-
-  function toggleTheme() {
-    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
-    applySettings();
-    persist();
-    playChime(520, 0.1);
-    toast(state.settings.theme === 'dark'
-      ? (isEn() ? '🌙 Night mode enabled' : '🌙 تم تفعيل الوضع الليلي المريح للعين')
-      : (isEn() ? '☀️ Day mode enabled' : '☀️ تم تفعيل الوضع النهاري المشرق'));
-  }
-
-  function updateNetworkBadge() {
-    const el = $('#netStatus');
-    if (!el) return;
-    const online = navigator.onLine;
-    el.classList.toggle('offline', !online);
-    el.innerHTML = online ? `<i></i><span>${t('online')}</span>` : `<i></i><span>${t('offline')}</span>`;
-  }
-
-  // ==================== Navigation & Dropdowns ====================
-  const VALID_VIEWS = ['home', 'recipes', 'nutrition', 'calculator', 'scanner', 'fitness', 'skincare', 'bodycare', 'hygiene', 'dental'];
-
-  function stopCamera() {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach((tr) => tr.stop());
-      cameraStream = null;
+    if (!ok) {
+      showToast(isEn() ? 'Speech synthesis is not supported in this browser.' : 'القراءة الصوتية غير مدعومة في هذا المتصفح.');
     }
   }
 
-  function navigate(view, updateHash = true) {
-    if (!VALID_VIEWS.includes(view)) view = 'home';
-    if (currentView === 'scanner' && view !== 'scanner') stopCamera();
-    currentView = view;
+  function hydrateStaticIcons() {
+    document.querySelectorAll('[data-ico]').forEach((el) => {
+      const name = el.getAttribute('data-ico');
+      const sz = el.classList.contains('sz-lg') ? 26 : el.classList.contains('sz-md') ? 22 : el.classList.contains('ico-wrap') ? 20 : 18;
+      el.innerHTML = Ico.icon(name, sz);
+    });
+    const setBtn = document.getElementById('openSettingsBtn');
+    if (setBtn) setBtn.innerHTML = Ico.icon('settings', 20);
+    const drwBtn = document.getElementById('openDrawerBtn');
+    if (drwBtn) drwBtn.innerHTML = Ico.icon('menu', 22);
+    updateThemeIcon();
+  }
 
-    $$('.view-panel').forEach((p) => p.classList.toggle('active', p.id === `view-${view}`));
-    $$('[data-nav]').forEach((el) => {
-      if (el.classList.contains('quick-pill') || el.classList.contains('bnav-btn')) {
-        const target = el.getAttribute('data-nav');
-        const isCare = ['skincare', 'bodycare', 'hygiene', 'dental'].includes(view);
-        const match = target === view || (el.classList.contains('bnav-btn') && target === 'skincare' && isCare);
-        el.classList.toggle('active', match);
+  function updateThemeIcon() {
+    const btn = document.getElementById('quickThemeBtn');
+    if (!btn) return;
+    const isDark = state && state.settings.theme === 'dark';
+    btn.innerHTML = Ico.icon(isDark ? 'sun' : 'moon', 20);
+  }
+
+  function applySettingsToDOM() {
+    const s = state.settings;
+    document.documentElement.setAttribute('data-theme', s.theme || 'light');
+    document.documentElement.setAttribute('data-font', s.fontSize || 'normal');
+    document.documentElement.setAttribute('data-contrast', s.highContrast ? 'high' : 'normal');
+    I18n.applyDOM(s.language || 'ar');
+
+    const langBtn = document.getElementById('quickLangBtn');
+    if (langBtn) langBtn.textContent = s.language === 'en' ? 'عربي' : 'EN';
+    updateThemeIcon();
+
+    const setLang = document.getElementById('setLangSelect');
+    if (setLang) setLang.value = s.language;
+    const setFont = document.getElementById('setFontSize');
+    if (setFont) setFont.value = s.fontSize;
+    const setCon = document.getElementById('setHighContrast');
+    if (setCon) setCon.checked = !!s.highContrast;
+    const setSnd = document.getElementById('setSoundEnabled');
+    if (setSnd) setSnd.checked = !!s.soundEnabled;
+    const setSpLang = document.getElementById('setSpeechLang');
+    if (setSpLang) setSpLang.value = s.speechLang || 'auto';
+    const setSpRate = document.getElementById('setSpeechRate');
+    if (setSpRate) setSpRate.value = s.speechRate || 1.0;
+    const rateVal = document.getElementById('speechRateVal');
+    if (rateVal) rateVal.textContent = Number(s.speechRate || 1.0).toFixed(1);
+    const setWater = document.getElementById('setWaterReminders');
+    if (setWater) setWater.checked = !!s.waterReminders;
+    const themeBtn = document.getElementById('setThemeBtn');
+    if (themeBtn) {
+      themeBtn.textContent = s.theme === 'dark'
+        ? (isEn() ? '☀️ Switch to Light' : '☀️ التبديل للنهاري')
+        : (isEn() ? '🌙 Switch to Dark' : '🌙 التبديل لليلي');
+    }
+  }
+
+  function saveState() {
+    Store.save(state);
+  }
+
+  function getTodayCalories() {
+    return (state.dailyLog.meals || []).reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
+  }
+
+  function addMealToLog(name, calories, protein = 0, carbs = 0, fat = 0) {
+    state.dailyLog.meals.push({
+      id: 'm_' + Date.now(),
+      name,
+      calories: Math.round(Number(calories) || 0),
+      protein: Math.round(Number(protein) || 0),
+      carbs: Math.round(Number(carbs) || 0),
+      fat: Math.round(Number(fat) || 0),
+      time: new Date().toLocaleTimeString(isEn() ? 'en-US' : 'ar-EG', { hour: '2-digit', minute: '2-digit' })
+    });
+    saveState();
+    beep(740, 110);
+    showToast(isEn() ? `Added "${name}" (${calories} kcal) to daily log!` : `تمت إضافة «${name}» (${calories} سعرة) لسجل اليوم!`);
+  }
+
+  // ==================== NAVIGATION ====================
+  function navigate(viewId) {
+    const valid = ['home', 'recipes', 'analysis', 'nutrition', 'calculator', 'scanner', 'fitness', 'skincare', 'bodycare', 'hygiene', 'dental'];
+    if (!valid.includes(viewId)) viewId = 'home';
+    currentView = viewId;
+
+    document.querySelectorAll('.view-panel').forEach((p) => p.classList.toggle('active', p.id === 'view-' + viewId));
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      if (btn.classList.contains('quick-pill') || btn.classList.contains('bnav-btn') || btn.classList.contains('dropdown-trigger')) {
+        btn.classList.toggle('active', btn.getAttribute('data-nav') === viewId);
       }
     });
 
     closeAllDropdowns();
     closeDrawer();
-    renderView(view);
-
-    if (updateHash && window.location.hash !== `#${view}`) {
-      history.replaceState(null, '', `#${view}`);
+    if (window.location.hash !== '#' + viewId) {
+      history.replaceState(null, '', '#' + viewId);
     }
+    renderCurrentView();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function closeAllDropdowns() {
-    $$('.dropdown.open').forEach((d) => {
+    document.querySelectorAll('.dropdown.open').forEach((d) => {
       d.classList.remove('open');
-      const btn = $('.dropdown-trigger', d);
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+      const tr = d.querySelector('.dropdown-trigger');
+      if (tr) tr.setAttribute('aria-expanded', 'false');
     });
   }
-  function openDrawer() { $('#mobileDrawer').classList.add('open'); $('#drawerBackdrop').classList.add('open'); }
-  function closeDrawer() { $('#mobileDrawer').classList.remove('open'); $('#drawerBackdrop').classList.remove('open'); }
-  function openSettings() { applySettings(); $('#settingsModal').classList.add('open'); }
-  function closeSettings() { $('#settingsModal').classList.remove('open'); }
 
-  // ==================== Helpers ====================
-  function getTodayTotals() {
-    return state.dailyLog.meals.reduce(
-      (acc, m) => ({
-        cal: acc.cal + Number(m.cal || 0),
-        p: acc.p + Number(m.p || 0),
-        c: acc.c + Number(m.c || 0),
-        f: acc.f + Number(m.f || 0)
-      }),
-      { cal: 0, p: 0, c: 0, f: 0 }
-    );
+  function openDrawer() {
+    document.getElementById('mobileDrawer').classList.add('open');
+    document.getElementById('drawerBackdrop').classList.add('open');
+  }
+  function closeDrawer() {
+    document.getElementById('mobileDrawer').classList.remove('open');
+    document.getElementById('drawerBackdrop').classList.remove('open');
   }
 
-  function getCareCompletion() {
-    const allIds = [];
-    ['skincare', 'bodycare', 'hygiene', 'dental'].forEach((k) => {
-      DATA.careRoutines[k].morning.forEach((i) => allIds.push(i.id));
-      DATA.careRoutines[k].evening.forEach((i) => allIds.push(i.id));
-    });
-    const done = allIds.filter((id) => state.checklists[id]).length;
-    return { done, total: allIds.length, pct: Math.round((done / Math.max(1, allIds.length)) * 100) };
-  }
-
-  function addMealToLog(meal) {
-    state.dailyLog.meals.unshift({
-      id: 'm_' + Date.now(),
-      name: meal.name,
-      cal: Math.round(meal.cal),
-      p: Math.round(meal.p || 0),
-      c: Math.round(meal.c || 0),
-      f: Math.round(meal.f || 0),
-      time: new Date().toLocaleTimeString(isEn() ? 'en-US' : 'ar-EG', { hour: '2-digit', minute: '2-digit' })
-    });
-    persist();
-    playChime(740, 0.14);
-    toast(isEn()
-      ? `✅ Added "${meal.name}" (${Math.round(meal.cal)} kcal) to today's log`
-      : `✅ تمت إضافة «${meal.name}» (${Math.round(meal.cal)} سعرة) لسجل اليوم`);
-  }
-
-  function formatMMSS(totalSec) {
-    const s = Math.max(0, Math.floor(totalSec));
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  }
-
-  function renderView(view) {
-    switch (view) {
-      case 'home': return renderHome();
-      case 'recipes': return renderRecipes();
-      case 'nutrition': return renderNutrition();
-      case 'calculator': return renderCalculator();
-      case 'scanner': return renderScanner();
-      case 'fitness': return renderFitness();
-      case 'skincare': return renderCare('skincare', `🌿 ${t('navSkincare')}`, t('navSkincareSub'));
-      case 'bodycare': return renderCare('bodycare', `🧴 ${t('navBodycare')}`, t('navBodycareSub'));
-      case 'hygiene': return renderCare('hygiene', `🚿 ${t('navHygiene')}`, t('navHygieneSub'));
-      case 'dental': return renderDental();
+  function renderCurrentView() {
+    switch (currentView) {
+      case 'home': renderHome(); break;
+      case 'recipes': renderRecipes(); break;
+      case 'analysis': renderAnalysis(); break;
+      case 'nutrition': renderNutrition(); break;
+      case 'calculator': renderCalculator(); break;
+      case 'scanner': renderScanner(); break;
+      case 'fitness': renderFitness(); break;
+      case 'skincare': renderSkincare(); break;
+      case 'bodycare': renderCareChecklist('bodycare', Data.BODYCARE_ITEMS, 'bodycare', 'violet', isEn() ? 'Body Care Routines' : 'العناية بالجسم', isEn() ? 'Daily hydration, weekly exfoliation & nourishment.' : 'روتين متكامل للترطيب، التقشير، ونعومة الجسم يومياً وأسبوعياً.'); break;
+      case 'hygiene': renderCareChecklist('hygiene', Data.HYGIENE_ITEMS, 'hygiene', 'sky', isEn() ? 'Daily Body Hygiene' : 'نظافة الجسم اليومية', isEn() ? 'Morning & evening freshness habits for daily comfort.' : 'جدول منظم للانتعاش والنظافة الشخصية الصباحية والمسائية.'); break;
+      case 'dental': renderDental(); break;
     }
   }
 
   // ==================== 1. HOME DASHBOARD ====================
   function renderHome() {
-    const totals = getTodayTotals();
+    const el = document.getElementById('view-home');
+    const cals = getTodayCalories();
     const calTarget = state.settings.dailyCalorieTarget || 2000;
-    const calPct = Math.min(100, Math.round((totals.cal / calTarget) * 100));
+    const calPct = Math.min(100, Math.round((cals / calTarget) * 100));
     const water = state.dailyLog.waterCups || 0;
     const waterTarget = state.settings.dailyWaterTarget || 8;
-    const care = getCareCompletion();
+    const totalAnalyzed = ANALYSIS.length + RECIPES.length;
 
-    $('#view-home').innerHTML = `
-      <div class="hero-banner">
-        <div class="badge" style="background:rgba(255,255,255,0.18);color:#fef3c7;margin-bottom:10px;">${t('heroBadge')}</div>
-        <h1>${t('heroTitle')}</h1>
-        <p>${t('heroLead')}</p>
-        <div class="hero-actions">
-          <button class="btn btn-hero-white" type="button" data-nav="scanner">${t('heroBtnScanner')}</button>
-          <button class="btn btn-hero-ghost" type="button" data-nav="calculator">${t('heroBtnCalc')}</button>
-          <button class="btn btn-hero-ghost" type="button" data-nav="recipes">${t('heroBtnRecipes')}</button>
+    const tiles = [
+      { nav: 'recipes', ico: 'recipes', tone: 'emerald', ar: 'مكتبة الوصفات والسعرات', en: 'Recipes & Calories', subAr: `${RECIPES.length} وصفة: سعودي، مصري، بيتزا، عصائر وحلويات`, subEn: `${RECIPES.length} recipes: Saudi, Egyptian, Pizza & Juices` },
+      { nav: 'analysis', ico: 'analysis', tone: 'rose', ar: 'تحليل النافع والضار', en: 'Good vs Bad Analysis', subAr: `تحليل ${totalAnalyzed}+ صنف ومشروب بوضوح`, subEn: `${totalAnalyzed}+ foods & drinks analyzed clearly` },
+      { nav: 'scanner', ico: 'scanner', tone: 'sky', ar: 'الكاميرا والماسح الشامل', en: 'Camera & Scanner', subAr: 'مسح الثلاجة، الأكل والسعرات، والمنتجات', subEn: 'Fridge, meal calories & product notes' },
+      { nav: 'calculator', ico: 'calculator', tone: 'amber', ar: 'الحاسبة المتطورة', en: 'Advanced Calculator', subAr: 'السعرات، الماكروز، BMI/BMR، والمطبخ', subEn: 'Calories, Macros, BMI/BMR & Kitchen' },
+      { nav: 'nutrition', ico: 'nutrition', tone: 'teal', ar: 'نظام الأكل والماء', en: 'Meal Plan & Water', subAr: 'جدول 7 أيام + سجل يومي للوجبات والماء', subEn: '7-day plan + daily calorie & water log' },
+      { nav: 'fitness', ico: 'fitness', tone: 'orange', ar: 'الرياضة والصحة', en: 'Fitness & Sleep', subAr: 'تمارين منزلية بمؤقت + النشاط والنوم', subEn: 'Home timer workouts + activity & sleep' },
+      { nav: 'skincare', ico: 'skincare', tone: 'emerald', ar: 'العناية بالبشرة', en: 'Skincare Routines', subAr: 'روتين صباحي ومسائي حسب نوع البشرة', subEn: 'AM/PM routines by skin type' },
+      { nav: 'bodycare', ico: 'bodycare', tone: 'violet', ar: 'العناية بالجسم', en: 'Body Care', subAr: 'ترطيب، تقشير، وروتين أسبوعي', subEn: 'Hydration, exfoliation & weekly care' },
+      { nav: 'hygiene', ico: 'hygiene', tone: 'sky', ar: 'نظافة الجسم اليومية', en: 'Body Hygiene', subAr: 'عادات الانتعاش والنظافة المنظمة', subEn: 'Organized daily freshness checklist' },
+      { nav: 'dental', ico: 'dental', tone: 'teal', ar: 'نظافة الأسنان والفم', en: 'Dental & Oral Care', subAr: 'مؤقت تفريش دقيقتين ذكي + روتين كامل', subEn: 'Smart 2-min brushing timer + routine' }
+    ];
+
+    el.innerHTML = `
+      <div class="hero-card">
+        <div class="hero-badges">
+          <span class="hero-badge">✨ ${isEn() ? 'v2.0 • 100% Offline-First PWA' : 'الإصدار 2.0 • 100% أونلاين وأوفلاين'}</span>
+          <span class="hero-badge">🍲 ${RECIPES.length} ${isEn() ? 'Recipes' : 'وصفة بالسعرات'}</span>
+          <span class="hero-badge">⚖️ ${totalAnalyzed}+ ${isEn() ? 'Analyzed Items' : 'تحليل نافع وضار'}</span>
+        </div>
+        <h1>${isEn() ? 'Tawazon Life — Healthy Food, Fitness & Daily Care' : 'توازن الحياة بين الأكل الصحي والرياضة'}</h1>
+        <p>${isEn()
+          ? 'Your ultra-fast bilingual (AR/EN) & Read-and-Listen platform: complete Saudi & Egyptian recipes, pizza, pastries, juices & desserts with calories, Good vs Bad food analysis, camera scanner, 4-mode calculator, home workouts, and full daily care.'
+          : 'منصتك العربية والإنجليزية فائقة السرعة (مقروءة ومسموعة): مكتبة وصفات هائلة (سعودي ومصري وبيتزا وفطائر وحواوشي وعصائر وحلويات بالسعرات)، تحليل شامل للنافع والضار، كاميرا وماسح ضوئي، حاسبة متطورة، رياضة منزلية، وعناية كاملة بالبشرة والجسم والأسنان.'}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button class="btn btn-amber btn-sm" type="button" id="homeListenBtn">${Ico.icon('audio', 18)} ${t('listen')}</button>
+          <button class="btn btn-soft btn-sm" type="button" data-nav="recipes" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3);">${Ico.icon('recipes', 18)} ${isEn() ? 'Browse Recipes' : 'تصفح الوصفات'}</button>
+          <button class="btn btn-soft btn-sm" type="button" data-nav="analysis" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3);">${Ico.icon('analysis', 18)} ${isEn() ? 'Good vs Bad' : 'النافع والضار'}</button>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <h2 class="card-title" style="margin:0;">📊 ${t('todaySummary')} (${esc(state.dailyLog.date)})</h2>
-          <button class="btn btn-soft btn-sm" id="homeListenBtn" type="button">${t('listenSummary')}</button>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('heart', 'teal', 'sm')} ${isEn() ? 'Today’s Wellness Summary' : 'ملخص توازنك اليومي'}</h2>
+          <button class="btn btn-soft btn-sm" type="button" id="homeAddWaterBtn">+1 💧 ${isEn() ? 'Cup' : 'كوب ماء'}</button>
         </div>
-        <div class="grid-4">
-          <div class="stat-box">
-            <div class="stat-val">${totals.cal} <small style="font-size:0.75rem">/ ${calTarget}</small></div>
-            <div class="stat-lbl">${t('calToday')}</div>
-            <div class="progress-track"><div class="progress-fill" style="width:${calPct}%"></div></div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-val">${water} <small style="font-size:0.75rem">/ ${waterTarget}</small></div>
-            <div class="stat-lbl">${t('waterCups')}</div>
-            <div class="progress-track"><div class="progress-fill sky" style="width:${Math.min(100, Math.round((water / waterTarget) * 100))}%"></div></div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-val">${state.dailyLog.workoutMinutes || 0} ${t('minUnit')}</div>
-            <div class="stat-lbl">${t('activityToday')}</div>
-            <div class="progress-track"><div class="progress-fill amber" style="width:${Math.min(100, Math.round(((state.dailyLog.workoutMinutes || 0) / 30) * 100))}%"></div></div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-val">${care.pct}%</div>
-            <div class="stat-lbl">${t('careRoutine')} (${care.done}/${care.total})</div>
-            <div class="progress-track"><div class="progress-fill" style="width:${care.pct}%"></div></div>
-          </div>
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="stat-box"><span class="val">${cals} / ${calTarget}</span><span class="lbl">🔥 ${isEn() ? 'Calories' : 'السعرات اليومية'}</span></div>
+          <div class="stat-box"><span class="val">${water} / ${waterTarget}</span><span class="lbl">💧 ${isEn() ? 'Water Cups' : 'أكواب الماء'}</span></div>
+          <div class="stat-box"><span class="val">${state.dailyLog.workoutMinutes || 0} ${t('mins')}</span><span class="lbl">🏃‍♂️ ${isEn() ? 'Workout' : 'الرياضة'}</span></div>
+          <div class="stat-box"><span class="val">${state.dailyLog.sleepHours || 7.5}h</span><span class="lbl">🌙 ${isEn() ? 'Sleep' : 'النوم'}</span></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-          <button class="btn btn-soft btn-sm" type="button" id="homeAddWaterBtn">${t('addWaterQuick')}</button>
-          <button class="btn btn-outline btn-sm" type="button" data-nav="nutrition">${t('logMealQuick')}</button>
-          <button class="btn btn-outline btn-sm" type="button" data-nav="fitness">${t('startWorkoutQuick')}</button>
-        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${calPct}%"></div></div>
       </div>
 
-      <h2 class="card-title" style="margin:6px 2px 12px;">${t('allSectionsTitle')}</h2>
-      <div class="grid-4">
-        <button class="feature-tile" type="button" data-nav="scanner"><div class="tile-ico amber">📷</div><h3>${t('navScanner')}</h3><p>${t('tileScannerDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="calculator"><div class="tile-ico">🧮</div><h3>${t('navCalculator')}</h3><p>${t('tileCalcDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="recipes"><div class="tile-ico emerald">🍲</div><h3>${t('navRecipes')}</h3><p>${t('tileRecipesDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="nutrition"><div class="tile-ico">🥗</div><h3>${t('navNutrition')}</h3><p>${t('tileNutritionDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="fitness"><div class="tile-ico amber">🏃‍♂️</div><h3>${t('navFitness')}</h3><p>${t('tileFitnessDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="skincare"><div class="tile-ico emerald">🌿</div><h3>${t('navSkincare')}</h3><p>${t('tileSkinDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="bodycare"><div class="tile-ico sky">🧴</div><h3>${t('navBodycare')}</h3><p>${t('tileBodyDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="hygiene"><div class="tile-ico">🚿</div><h3>${t('navHygiene')}</h3><p>${t('tileHygieneDesc')}</p></button>
-        <button class="feature-tile" type="button" data-nav="dental"><div class="tile-ico sky">🦷</div><h3>${t('navDental')}</h3><p>${t('tileDentalDesc')}</p></button>
+      <h2 class="card-title" style="margin:0 0 12px;">${Ico.badge('home', 'emerald', 'sm')} ${isEn() ? 'All Platform Sections (Quick Touch Access)' : 'جميع أقسام المنصة (وصول فوري مرتّب)'}</h2>
+      <div class="hub-grid">
+        ${tiles.map((x) => `
+          <button class="hub-tile" type="button" data-nav="${x.nav}">
+            ${Ico.badge(x.ico, x.tone, 'md')}
+            <strong>${isEn() ? x.en : x.ar}</strong>
+            <small>${isEn() ? x.subEn : x.subAr}</small>
+          </button>
+        `).join('')}
       </div>
     `;
 
-    $('#homeAddWaterBtn').addEventListener('click', () => {
-      state.dailyLog.waterCups = Math.min(20, (state.dailyLog.waterCups || 0) + 1);
-      persist();
-      playChime(820, 0.12);
-      toast(isEn() ? `💧 Great! ${state.dailyLog.waterCups} cups of water today.` : `💧 أحسنت! شربت ${state.dailyLog.waterCups} أكواب ماء اليوم`);
+    document.getElementById('homeListenBtn').onclick = () => {
+      speakText(
+        isEn() ? 'Welcome to Tawazon Life' : 'مرحباً بك في توازن الحياة',
+        isEn()
+          ? `Welcome to Tawazon Life. Today you logged ${cals} of ${calTarget} calories and ${water} cups of water. Explore ${RECIPES.length} recipes with full calories, our Beneficial versus Harmful food analysis, camera scanner, 4-mode calculator, home workouts, and daily care routines.`
+          : `أهلاً بك في منصة توازن الحياة بين الأكل الصحي والرياضة. سجّلت اليوم ${cals} سعرة حرارية من هدف ${calTarget} سعرة، وشربت ${water} أكواب من الماء. استكشف ${RECIPES.length} وصفة متكاملة بالسعرات الحرارية تشمل الأكل السعودي والمصري والبيتزا والفطائر والحواوشي والعصائر والحلويات، وقسم تحليل المأكولات والمشروبات لمعرفة النافع والضار.`
+      );
+    };
+    document.getElementById('homeAddWaterBtn').onclick = () => {
+      state.dailyLog.waterCups = (state.dailyLog.waterCups || 0) + 1;
+      saveState();
+      beep(820, 90);
       renderHome();
-    });
-
-    $('#homeListenBtn').addEventListener('click', () => {
-      const summary = isEn()
-        ? `Your daily balance summary in Tawazon Life. You consumed ${totals.cal} calories out of ${calTarget}. You drank ${water} out of ${waterTarget} cups of water. Your activity today is ${state.dailyLog.workoutMinutes || 0} minutes. Daily care completion is ${care.pct} percent.`
-        : `ملخص توازنك اليوم في منصة توازن الحياة. تناولت ${totals.cal} سعرة حرارية من هدف ${calTarget} سعرة. شربت ${water} أكواب ماء من هدف ${waterTarget} أكواب. نشاطك الرياضي اليوم ${state.dailyLog.workoutMinutes || 0} دقيقة. ونسبة إنجاز روتين العناية اليومي ${care.pct} بالمئة.`;
-      listenContent(t('todaySummary'), summary);
-    });
+      showToast(isEn() ? 'Great! +1 cup of water logged 💧' : 'أحسنت! تمت إضافة كوب ماء 💧');
+    };
   }
 
-  // ==================== 2. RECIPES & COOKING ====================
+  // ==================== 2. HUGE ORGANIZED RECIPE LIBRARY ====================
   function renderRecipes() {
-    const cats = ['الكل', 'فطور', 'غداء', 'عشاء', 'سناك', 'مشروبات', 'المفضلة'];
-    const filtered = DATA.recipes.filter((r) => {
-      const lr = locRecipe(r);
-      const catOk = activeRecipeCat === 'الكل'
-        || (activeRecipeCat === 'المفضلة' ? state.favorites.includes(r.id) : r.cat === activeRecipeCat);
-      const q = recipeSearch.trim().toLowerCase();
-      const searchOk = !q || lr.title.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)
-        || r.tags.some((tg) => tg.toLowerCase().includes(q) || locFridge(tg).toLowerCase().includes(q));
-      return catOk && searchOk;
+    const el = document.getElementById('view-recipes');
+    const q = ui.recipeSearch.trim().toLowerCase();
+
+    const filtered = RECIPES.filter((r) => {
+      if (ui.recipeCuisine !== 'all' && r.cuisine !== ui.recipeCuisine) return false;
+      if (ui.recipeMeal !== 'all' && r.meal !== ui.recipeMeal) return false;
+      if (ui.recipePop !== 'all' && r.popular !== ui.recipePop) return false;
+      if (q) {
+        const hay = `${r.title.ar} ${r.title.en} ${r.ingredients.ar.join(' ')} ${r.ingredients.en.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
 
-    const selected = DATA.recipes.find((r) => r.id === activeRecipeId);
+    const cuisineChips = [
+      { id: 'all', ar: `الكل (${RECIPES.length})`, en: `All (${RECIPES.length})` },
+      { id: 'saudi', ar: '🇸🇦 الأكل السعودي بالكامل', en: '🇸🇦 Complete Saudi Cuisine' },
+      { id: 'egyptian', ar: '🇪🇬 الأكل المصري (شعبي وغير شعبي)', en: '🇪🇬 Complete Egyptian Cuisine' },
+      { id: 'pizza_pies', ar: '🍕 البيتزا والفطائر والحواوشي', en: '🍕 Pizza, Pies & Hawawshi' },
+      { id: 'juices_desserts', ar: '🥤 العصائر والحلويات بالسعرات', en: '🥤 Juices & Desserts' },
+      { id: 'healthy', ar: '🥗 أكل صحي متوازن', en: '🥗 Balanced Healthy' }
+    ];
 
-    $('#view-recipes').innerHTML = `
+    const mealChips = [
+      { id: 'all', ar: 'كل الوجبات', en: 'All Meals' },
+      { id: 'breakfast', ar: '☀️ الفطار', en: '☀️ Breakfast' },
+      { id: 'lunch', ar: '🍽️ الغداء', en: '🍽️ Lunch' },
+      { id: 'dinner', ar: '🌙 العشاء', en: '🌙 Dinner' },
+      { id: 'snack', ar: '🥜 سناك', en: '🥜 Snacks' },
+      { id: 'juice', ar: '🥤 عصائر', en: '🥤 Juices' },
+      { id: 'dessert', ar: '🍮 حلويات', en: '🍮 Desserts' }
+    ];
+
+    const popChips = [
+      { id: 'all', ar: 'شعبي وغير شعبي', en: 'Popular & Classic' },
+      { id: 'popular', ar: '⭐ أكل شعبي', en: '⭐ Popular / Traditional' },
+      { id: 'non_popular', ar: '✨ غير شعبي / عصري', en: '✨ Modern / Classic' }
+    ];
+
+    const mealLabel = (m) => ({
+      breakfast: isEn() ? 'Breakfast' : 'فطار',
+      lunch: isEn() ? 'Lunch' : 'غداء',
+      dinner: isEn() ? 'Dinner' : 'عشاء',
+      snack: isEn() ? 'Snack' : 'سناك',
+      juice: isEn() ? 'Juice' : 'عصير',
+      dessert: isEn() ? 'Dessert' : 'حلوى'
+    }[m] || m);
+
+    const cuisineLabel = (c) => ({
+      saudi: isEn() ? 'Saudi' : 'سعودي',
+      egyptian: isEn() ? 'Egyptian' : 'مصري',
+      pizza_pies: isEn() ? 'Pizza & Pies' : 'بيتزا وفطائر وحواوشي',
+      juices_desserts: isEn() ? 'Juices & Sweets' : 'عصائر وحلويات',
+      healthy: isEn() ? 'Healthy' : 'صحي'
+    }[c] || c);
+
+    el.innerHTML = `
       <div class="card">
-        <h2 class="card-title">🍲 ${t('navRecipes')}</h2>
-        <p class="card-sub">${t('navRecipesSub')}</p>
-
-        <div class="timer-box">
-          <div style="font-weight:800;font-size:0.9rem;">⏱️ ${esc(cookTimer.label || t('cookTimer'))}</div>
-          <div class="timer-clock" id="cookClock">${formatMMSS(cookTimer.sec)}</div>
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
-            <button class="btn btn-soft btn-sm" type="button" data-cook-set="300">5 ${t('minUnit')}</button>
-            <button class="btn btn-soft btn-sm" type="button" data-cook-set="600">10 ${t('minUnit')}</button>
-            <button class="btn btn-soft btn-sm" type="button" data-cook-set="900">15 ${t('minUnit')}</button>
-            <button class="btn btn-primary btn-sm" type="button" id="cookToggleBtn">${cookTimer.running ? t('pauseTimer') : t('startTimer')}</button>
-            <button class="btn btn-outline btn-sm" type="button" id="cookResetBtn">${t('resetTimer')}</button>
-          </div>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('recipes', 'emerald', 'sm')} ${isEn() ? 'Complete Recipe Library & Calories' : 'مكتبة الوصفات الشاملة بالسعرات الحرارية'}</h2>
+          <span class="tag tag-pro">${filtered.length} / ${RECIPES.length}</span>
         </div>
+        <input class="input" id="recipeSearchInput" type="search" value="${ui.recipeSearch}" placeholder="${isEn() ? 'Search recipes, ingredients, Kabsa, Koshary, Pizza, Hawawshi, Mango...' : 'ابحث عن وصفة أو مكون: كبسة، جريش، كشري، ملوخية، بيتزا، فطير، حواوشي، مانجو، كنافة...'}" style="margin-bottom:12px;">
 
-        <div class="field" style="margin-bottom:10px;">
-          <input class="input" id="recipeSearchInput" type="search" placeholder="${t('searchRecipePh')}" value="${esc(recipeSearch)}">
+        <div class="chip-row">
+          ${cuisineChips.map((c) => `<button class="chip ${ui.recipeCuisine === c.id ? 'active' : ''}" data-rc="${c.id}" type="button">${isEn() ? c.en : c.ar}</button>`).join('')}
         </div>
-        <div class="tabs-row">
-          ${cats.map((c) => `<button class="tab-btn ${activeRecipeCat === c ? 'active' : ''}" type="button" data-rcat="${c}">${isEn() ? (I18N.enData.recipeCats[c] || c) : c}</button>`).join('')}
+        <div class="chip-row">
+          ${mealChips.map((m) => `<button class="chip ${ui.recipeMeal === m.id ? 'active' : ''}" data-rm="${m.id}" type="button">${isEn() ? m.en : m.ar}</button>`).join('')}
+        </div>
+        <div class="chip-row" style="margin-bottom:0;">
+          ${popChips.map((p) => `<button class="chip ${ui.recipePop === p.id ? 'active' : ''}" data-rp="${p.id}" type="button">${isEn() ? p.en : p.ar}</button>`).join('')}
         </div>
       </div>
 
-      ${selected ? renderRecipeDetail(locRecipe(selected)) : ''}
+      ${ui.activeTimer ? `
+        <div class="card" style="border-color:var(--primary);">
+          <div class="card-head">
+            <strong>⏱️ ${isEn() ? 'Cooking Timer' : 'مؤقت الطبخ النشط'}: ${ui.activeTimer.title}</strong>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="timer-digits" style="font-size:1.5rem;" id="cookTimerDisp">${formatSec(ui.activeTimer.sec)}</span>
+              <button class="btn btn-danger btn-sm" id="stopCookTimerBtn" type="button">⏹️</button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
 
-      <div class="grid-3">
-        ${filtered.map((raw) => {
-          const r = locRecipe(raw);
-          const fav = state.favorites.includes(r.id);
+      <div class="grid-2">
+        ${filtered.length ? filtered.map((r) => {
+          const isOpen = ui.openRecipes.has(r.id);
+          const vCls = r.verdict === 'beneficial' ? 'tag-beneficial' : r.verdict === 'harmful' ? 'tag-harmful' : 'tag-moderate';
           return `
-            <article class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-                  <span class="badge">${esc(r.catLabel || r.cat)} • ⏱️ ${r.time} ${t('minUnit')}</span>
-                  <div style="display:flex;gap:4px;">
-                    <button class="icon-btn" style="min-width:34px;height:34px;" type="button" data-speak-recipe="${r.id}" title="${t('listenRecipe')}">🔊</button>
-                    <button class="icon-btn" style="min-width:34px;height:34px;" type="button" data-fav="${r.id}">${fav ? '❤️' : '🤍'}</button>
-                  </div>
-                </div>
-                <h3 style="margin:0 0 8px;font-size:1.05rem;">${esc(r.title)}</h3>
-                <div class="chip-list" style="margin-bottom:10px;">
-                  <span class="badge amber">🔥 ${r.cal} ${t('kcalUnit')}</span>
-                  <span class="badge green">${t('protein')} ${r.p}${t('gUnit')}</span>
-                  <span class="badge sky">${t('carbs')} ${r.c}${t('gUnit')}</span>
-                </div>
+            <article class="recipe-card">
+              <div class="recipe-top">
+                <h3 class="recipe-title">${L(r.title)}</h3>
+                <span class="tag tag-cal">🔥 ${r.calories} ${t('kcal')}</span>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" style="flex:1;" type="button" data-open-recipe="${r.id}">${t('openSteps')}</button>
-                <button class="btn btn-soft btn-sm" type="button" data-log-recipe="${r.id}">${t('addToLog')}</button>
+              <div class="tag-row">
+                <span class="tag ${r.cuisine === 'saudi' ? 'tag-saudi' : r.cuisine === 'egyptian' ? 'tag-egypt' : ''}">${cuisineLabel(r.cuisine)}</span>
+                <span class="tag">${mealLabel(r.meal)}</span>
+                <span class="tag">⏱️ ${r.time} ${t('mins')} • 👥 ${r.servings}</span>
+                <span class="tag ${vCls}">${t(r.verdict)}</span>
+              </div>
+              <div class="macros-strip">
+                <div><strong>${r.calories}</strong><span>${t('kcal')}</span></div>
+                <div><strong>${r.protein}g</strong><span>${t('protein')}</span></div>
+                <div><strong>${r.carbs}g</strong><span>${t('carbs')}</span></div>
+                <div><strong>${r.fat}g</strong><span>${t('fat')}</span></div>
+              </div>
+              <div class="muted-sm">💡 ${L(r.healthNote)}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button class="btn btn-primary btn-sm" data-rtoggle="${r.id}" type="button">${isOpen ? (isEn() ? '▲ Hide Steps' : '▲ إخفاء الطريقة') : (isEn() ? '📖 Ingredients & Steps' : '📖 المقادير والطريقة')}</button>
+                <button class="btn btn-soft btn-sm" data-rlisten="${r.id}" type="button">${Ico.icon('audio', 16)} ${isEn() ? 'Listen' : 'استمع'}</button>
+                <button class="btn btn-emerald btn-sm" data-rlog="${r.id}" type="button">➕ ${isEn() ? 'Log kcal' : 'أضف لليوم'}</button>
+                <button class="btn btn-outline btn-sm" data-rtimer="${r.id}" type="button">⏱️ ${r.time}${isEn() ? 'm' : 'د'}</button>
+              </div>
+              <div class="recipe-details ${isOpen ? 'open' : ''}">
+                <div>
+                  <strong>🧺 ${isEn() ? 'Ingredients' : 'المقادير'}:</strong>
+                  <ul class="recipe-list">${(r.ingredients[lang()] || r.ingredients.ar).map((i) => `<li>${i}</li>`).join('')}</ul>
+                </div>
+                <div>
+                  <strong>👨‍🍳 ${isEn() ? 'Preparation Steps' : 'خطوات التحضير'}:</strong>
+                  <ol class="recipe-list">${(r.steps[lang()] || r.steps.ar).map((s) => `<li>${s}</li>`).join('')}</ol>
+                </div>
               </div>
             </article>
           `;
-        }).join('') || `<div class="card"><p>${t('noRecipes')}</p></div>`}
+        }).join('') : `<div class="card"><p class="muted-sm">${isEn() ? 'No matching recipes found. Try another filter.' : 'لا توجد وصفات مطابقة لهذا البحث. جرّب تصفية أخرى.'}</p></div>`}
       </div>
     `;
 
-    $('#recipeSearchInput').addEventListener('input', (e) => { recipeSearch = e.target.value; renderRecipes(); });
-    $$('[data-rcat]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => { activeRecipeCat = b.dataset.rcat; renderRecipes(); })
-    );
-    $$('[data-fav]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const id = b.dataset.fav;
-        if (state.favorites.includes(id)) state.favorites = state.favorites.filter((x) => x !== id);
-        else state.favorites.push(id);
-        persist();
-        renderRecipes();
-      })
-    );
-    $$('[data-speak-recipe]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const raw = DATA.recipes.find((x) => x.id === b.dataset.speakRecipe);
-        if (!raw) return;
-        const r = locRecipe(raw);
-        const txt = isEn()
-          ? `${r.title}. ${r.cal} calories, ${r.p} grams protein. Ingredients: ${r.ingredients.join(', ')}. Preparation steps: ${r.steps.join(' ')}`
-          : `${r.title}. ${r.cal} سعرة حرارية و ${r.p} جرام بروتين. المقادير: ${r.ingredients.join('، ')}. خطوات التحضير: ${r.steps.join('. ')}`;
-        listenContent(r.title, txt);
-      })
-    );
-    $$('[data-open-recipe]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => {
-        activeRecipeId = b.dataset.openRecipe;
-        renderRecipes();
-        window.scrollTo({ top: 140, behavior: 'smooth' });
-      })
-    );
-    $$('[data-log-recipe]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const raw = DATA.recipes.find((x) => x.id === b.dataset.logRecipe);
-        if (raw) {
-          const r = locRecipe(raw);
-          addMealToLog({ name: r.title, cal: r.cal, p: r.p, c: r.c, f: r.f });
-        }
-      })
-    );
-    $$('[data-cook-set]', $('#view-recipes')).forEach((b) =>
-      b.addEventListener('click', () => { cookTimer.sec = Number(b.dataset.cookSet); cookTimer.label = t('cookTimer'); updateCookClock(); })
-    );
-    $('#cookToggleBtn').addEventListener('click', toggleCookTimer);
-    $('#cookResetBtn').addEventListener('click', () => {
-      clearInterval(cookTimer.interval); cookTimer.running = false; cookTimer.sec = 0; renderRecipes();
-    });
+    const searchInp = document.getElementById('recipeSearchInput');
+    searchInp.oninput = (e) => {
+      ui.recipeSearch = e.target.value;
+      renderRecipes();
+      const again = document.getElementById('recipeSearchInput');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
 
-    if (selected) {
-      const lr = locRecipe(selected);
-      const closeBtn = $('#closeRecipeDetailBtn');
-      if (closeBtn) closeBtn.addEventListener('click', () => { activeRecipeId = null; renderRecipes(); });
-      const timerBtn = $('#startRecipeTimerBtn');
-      if (timerBtn) timerBtn.addEventListener('click', () => {
-        cookTimer.sec = lr.time * 60;
-        cookTimer.label = `${t('cookTimer')}: ${lr.title}`;
-        if (!cookTimer.running) toggleCookTimer();
-        else renderRecipes();
-      });
-    }
+    el.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => { ui.recipeCuisine = b.dataset.rc; renderRecipes(); }));
+    el.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { ui.recipeMeal = b.dataset.rm; renderRecipes(); }));
+    el.querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => { ui.recipePop = b.dataset.rp; renderRecipes(); }));
+    el.querySelectorAll('[data-rtoggle]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.rtoggle;
+      if (ui.openRecipes.has(id)) ui.openRecipes.delete(id); else ui.openRecipes.add(id);
+      renderRecipes();
+    }));
+    el.querySelectorAll('[data-rlisten]').forEach((b) => (b.onclick = () => {
+      const r = RECIPES.find((x) => x.id === b.dataset.rlisten);
+      if (!r) return;
+      const title = L(r.title);
+      const ing = (r.ingredients[lang()] || r.ingredients.ar).join('، ');
+      const stp = (r.steps[lang()] || r.steps.ar).join('. ');
+      const txt = isEn()
+        ? `${title}. ${r.calories} calories, ${r.protein} grams protein, ${r.carbs} grams carbs, ${r.fat} grams fat. Health note: ${L(r.healthNote)}. Ingredients: ${ing}. Steps: ${stp}.`
+        : `وصفة ${title}. تحتوي الحصة على ${r.calories} سعرة حرارية، و${r.protein} جرام بروتين، و${r.carbs} جرام كربوهيدرات، و${r.fat} جرام دهون. ملاحظة غذائية: ${L(r.healthNote)}. المقادير: ${ing}. خطوات التحضير: ${stp}.`;
+      speakText(title, txt);
+    }));
+    el.querySelectorAll('[data-rlog]').forEach((b) => (b.onclick = () => {
+      const r = RECIPES.find((x) => x.id === b.dataset.rlog);
+      if (r) addMealToLog(L(r.title), r.calories, r.protein, r.carbs, r.fat);
+    }));
+    el.querySelectorAll('[data-rtimer]').forEach((b) => (b.onclick = () => {
+      const r = RECIPES.find((x) => x.id === b.dataset.rtimer);
+      if (!r) return;
+      startCookTimer(L(r.title), r.time * 60);
+    }));
+    const stopBtn = document.getElementById('stopCookTimerBtn');
+    if (stopBtn) stopBtn.onclick = stopCookTimer;
   }
 
-  function renderRecipeDetail(r) {
-    return `
-      <div class="card" style="border:2px solid var(--primary);">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-          <h3 style="margin:0;color:var(--primary);font-size:1.2rem;">📖 ${esc(r.title)}</h3>
-          <button class="icon-btn" id="closeRecipeDetailBtn" type="button">✕</button>
-        </div>
-        <div class="chip-list" style="margin-bottom:12px;">
-          <span class="badge">⏱️ ${r.time} ${t('minUnit')}</span>
-          <span class="badge amber">🔥 ${r.cal} ${t('kcalUnit')}</span>
-          <span class="badge green">${t('protein')} ${r.p}${t('gUnit')}</span>
-          <span class="badge sky">${t('carbs')} ${r.c}${t('gUnit')}</span>
-          <span class="badge">${t('fat')} ${r.f}${t('gUnit')} • ${t('fiber')} ${r.fib}${t('gUnit')}</span>
-        </div>
-        <div class="grid-2">
-          <div>
-            <h4 style="margin:0 0 8px;">${t('ingredients')} (${r.servings} ${t('servings')})</h4>
-            <ul style="margin:0;padding-inline-start:20px;">${r.ingredients.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
-          </div>
-          <div>
-            <h4 style="margin:0 0 8px;">${t('steps')}</h4>
-            <ol style="margin:0;padding-inline-start:20px;">${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
-          <button class="btn btn-primary btn-sm" id="startRecipeTimerBtn" type="button">⏱️ ${t('cookTimer')} (${r.time} ${t('minUnit')})</button>
-          <button class="btn btn-soft btn-sm" type="button" data-speak-recipe="${r.id}">${t('listenRecipe')}</button>
-          <button class="btn btn-accent btn-sm" type="button" data-log-recipe="${r.id}">${t('addToLog')}</button>
-        </div>
-      </div>
-    `;
+  function formatSec(s) {
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
-  function updateCookClock() { const el = $('#cookClock'); if (el) el.textContent = formatMMSS(cookTimer.sec); }
-  function toggleCookTimer() {
-    if (cookTimer.running) { clearInterval(cookTimer.interval); cookTimer.running = false; }
-    else {
-      if (cookTimer.sec <= 0) cookTimer.sec = 300;
-      cookTimer.running = true;
-      cookTimer.interval = setInterval(() => {
-        cookTimer.sec--;
-        updateCookClock();
-        if (cookTimer.sec <= 0) {
-          clearInterval(cookTimer.interval); cookTimer.running = false; playChime(880, 0.35);
-          toast(isEn() ? '🔔 Cooking timer finished! Enjoy your meal.' : '🔔 انتهى مؤقت الطبخ! وجبتك جاهزة بالهناء والشفاء');
-          if (currentView === 'recipes') renderRecipes();
-        }
-      }, 1000);
-    }
+  function startCookTimer(title, sec) {
+    clearInterval(ui.timerInterval);
+    ui.activeTimer = { title, sec };
+    renderRecipes();
+    ui.timerInterval = setInterval(() => {
+      if (!ui.activeTimer) return clearInterval(ui.timerInterval);
+      ui.activeTimer.sec--;
+      const d = document.getElementById('cookTimerDisp');
+      if (d) d.textContent = formatSec(Math.max(0, ui.activeTimer.sec));
+      if (ui.activeTimer.sec <= 0) {
+        clearInterval(ui.timerInterval);
+        beep(880, 350);
+        showToast(isEn() ? `Timer finished for ${title}!` : `انتهى مؤقت الطبخ لوصفة ${title}!`);
+        ui.activeTimer = null;
+        if (currentView === 'recipes') renderRecipes();
+      }
+    }, 1000);
+  }
+  function stopCookTimer() {
+    clearInterval(ui.timerInterval);
+    ui.activeTimer = null;
     if (currentView === 'recipes') renderRecipes();
   }
 
-  // ==================== 3. HEALTHY EATING, WATER & WEEKLY PLAN ====================
+  // ==================== 3. NEW DEDICATED FOOD & DRINKS ANALYSIS (النافع والضار) ====================
+  function getAllAnalysisItems() {
+    const recipeItems = RECIPES.map((r) => ({
+      id: 'rec_' + r.id,
+      name: r.title,
+      category: 'app_recipes',
+      verdict: r.verdict,
+      calories: `${r.calories} ${t('kcal')} (${r.protein}g P • ${r.carbs}g C • ${r.fat}g F)`,
+      benefits: {
+        ar: r.verdict === 'beneficial'
+          ? `وجبة نافعة متوازنة تحتوي على ${r.protein} جم بروتين و${r.fiber} جم ألياف.`
+          : `تمدّ الجسم بالطاقة (${r.calories} سعرة) و${r.protein} جم بروتين.`,
+        en: r.verdict === 'beneficial'
+          ? `Balanced healthy dish providing ${r.protein}g protein and ${r.fiber}g fiber.`
+          : `Provides ${r.calories} kcal energy and ${r.protein}g protein.`
+      },
+      risks: {
+        ar: r.verdict === 'harmful'
+          ? `مرتفعة السعرات أو السكر/الدهون المشبعة؛ يُنصح بتقليلها أو اختيار البديل الصحي.`
+          : r.verdict === 'moderate'
+            ? `تُؤكل بحصة معتدلة دون إفراط في الزيت أو الخبز أو السكر.`
+            : `لا يوجد ضرر ضمن الاحتياج اليومي المتوازن.`,
+        en: r.verdict === 'harmful'
+          ? `High in calories, added sugar, or saturated fat; best limited.`
+          : r.verdict === 'moderate'
+            ? `Enjoy in moderate portions without excess oil or sugar.`
+            : `No downside within a balanced daily calorie budget.`
+      },
+      reason: r.healthNote,
+      alternative: {
+        ar: r.verdict === 'harmful'
+          ? 'جرّب البدائل الصحية في قسم الوصفات مثل بيتزا الشوفان أو تشيز كيك الزبادي اليوناني أو العصائر بدون سكر.'
+          : 'قدّمها مع طبق سلطة خضراء طازجة وكوب ماء لتعزيز الفائدة.',
+        en: r.verdict === 'harmful'
+          ? 'Try healthier swaps in Recipes like oat-crust pizza, Greek yogurt cheesecake, or sugar-free juices.'
+          : 'Pair with a fresh green salad and water for maximum benefit.'
+      }
+    }));
+    return [...ANALYSIS, ...recipeItems];
+  }
+
+  function renderAnalysis() {
+    const el = document.getElementById('view-analysis');
+    const allItems = getAllAnalysisItems();
+    const q = ui.analysisSearch.trim().toLowerCase();
+
+    const cntBeneficial = allItems.filter((x) => x.verdict === 'beneficial').length;
+    const cntModerate = allItems.filter((x) => x.verdict === 'moderate').length;
+    const cntHarmful = allItems.filter((x) => x.verdict === 'harmful').length;
+
+    const filtered = allItems.filter((item) => {
+      if (ui.analysisVerdict !== 'all' && item.verdict !== ui.analysisVerdict) return false;
+      if (ui.analysisCat !== 'all' && item.category !== ui.analysisCat) return false;
+      if (q) {
+        const hay = `${item.name.ar} ${item.name.en} ${item.reason.ar} ${item.reason.en}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const cats = [
+      { id: 'all', ar: 'الكل', en: 'All' },
+      { id: 'drinks', ar: '🥤 المشروبات', en: '🥤 Drinks' },
+      { id: 'saudi', ar: '🇸🇦 الأكل السعودي', en: '🇸🇦 Saudi Foods' },
+      { id: 'egyptian', ar: '🇪🇬 الأكل المصري', en: '🇪🇬 Egyptian Foods' },
+      { id: 'pizza_pies', ar: '🍕 البيتزا والفطائر والحواوشي', en: '🍕 Pizza & Pies' },
+      { id: 'desserts', ar: '🍰 الحلويات والسكريات', en: '🍰 Desserts & Sugars' },
+      { id: 'proteins', ar: '🥩 البروتينات', en: '🥩 Proteins' },
+      { id: 'carbs_fats', ar: '🌾 النشويات والدهون', en: '🌾 Carbs & Fats' },
+      { id: 'fruits_veg', ar: '🥬 الخضار والفاكهة', en: '🥬 Greens & Fruits' },
+      { id: 'fast_food', ar: '🍔 المصنّعات', en: '🍔 Processed' },
+      { id: 'app_recipes', ar: `🍲 تحليل وصفات التطبيق (${RECIPES.length})`, en: `🍲 App Recipes (${RECIPES.length})` }
+    ];
+
+    el.innerHTML = `
+      <div class="hero-card" style="background:linear-gradient(135deg,#0f766e 0%,#0d9488 55%,#be123c 135%);">
+        <div class="hero-badges">
+          <span class="hero-badge">✅ ${cntBeneficial} ${t('beneficial')}</span>
+          <span class="hero-badge">⚖️ ${cntModerate} ${t('moderate')}</span>
+          <span class="hero-badge">⛔ ${cntHarmful} ${t('harmful')}</span>
+        </div>
+        <h2>${isEn() ? 'Complete Food & Drinks Analysis (Beneficial vs Harmful)' : 'قسم تحليل كل المأكولات والمشروبات (إبراز الضار والنافع)'}</h2>
+        <p>${isEn()
+          ? 'Clear, science-backed nutrition breakdown of every food, drink, Saudi/Egyptian dish, pizza, juice, and dessert—explaining what helps your body, what harms it, and the best healthy swap.'
+          : 'دليل غذائي واضح ومبسّط يحلّل جميع المأكولات والمشروبات ووصفات التطبيق ليُبرز لك فوراً النافع والمفيد، والضار أو ما يُنصح بتقليله، مع السبب الغذائي والبديل الصحي الأفضل.'}</p>
+      </div>
+
+      <div class="card">
+        <input class="input" id="analysisSearchInput" type="search" value="${ui.analysisSearch}" placeholder="${isEn() ? 'Search any food or drink (soda, coffee, Kabsa, Koshary, Basbousa, olive oil)...' : 'ابحث عن أي طعام أو مشروب (غازيات، قهوة، كبسة، كشري، فطير، كنافة، زيت زيتون)...'}" style="margin-bottom:12px;">
+        <div class="chip-row">
+          <button class="chip ${ui.analysisVerdict === 'all' ? 'active' : ''}" data-av="all" type="button">${isEn() ? `All (${allItems.length})` : `الكل (${allItems.length})`}</button>
+          <button class="chip chip-beneficial ${ui.analysisVerdict === 'beneficial' ? 'active' : ''}" data-av="beneficial" type="button">✅ ${t('beneficial')} (${cntBeneficial})</button>
+          <button class="chip chip-moderate ${ui.analysisVerdict === 'moderate' ? 'active' : ''}" data-av="moderate" type="button">⚖️ ${t('moderate')} (${cntModerate})</button>
+          <button class="chip chip-harmful ${ui.analysisVerdict === 'harmful' ? 'active' : ''}" data-av="harmful" type="button">⛔ ${t('harmful')} (${cntHarmful})</button>
+        </div>
+        <div class="chip-row" style="margin-bottom:0;">
+          ${cats.map((c) => `<button class="chip ${ui.analysisCat === c.id ? 'active' : ''}" data-ac="${c.id}" type="button">${isEn() ? c.en : c.ar}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        ${filtered.map((item) => `
+          <article class="analysis-card verdict-${item.verdict}">
+            <div class="card-head" style="margin-bottom:4px;">
+              <h3 style="margin:0;font-size:1.02rem;font-weight:900;">${L(item.name)}</h3>
+              <span class="verdict-pill ${item.verdict}">
+                ${item.verdict === 'beneficial' ? '✅' : item.verdict === 'harmful' ? '⛔' : '⚖️'} ${t(item.verdict)}
+              </span>
+            </div>
+            <div class="muted-sm" style="font-weight:800;">🔥 ${item.calories}</div>
+            <div class="analysis-box good"><strong>✅ ${isEn() ? 'Beneficial:' : 'النافع والمفيد:'}</strong> ${L(item.benefits)}</div>
+            <div class="analysis-box bad"><strong>⛔ ${isEn() ? 'Watch Out / Harmful:' : 'الضار / يُنصح بتقليله:'}</strong> ${L(item.risks)}</div>
+            <div class="analysis-box tip">
+              <div><strong>🔬 ${isEn() ? 'Why (Nutrition Reason):' : 'السبب الغذائي المبسط:'}</strong> ${L(item.reason)}</div>
+              <div style="margin-top:4px;"><strong>🔄 ${isEn() ? 'Better Swap:' : 'البديل الصحي الأفضل:'}</strong> ${L(item.alternative)}</div>
+            </div>
+            <div>
+              <button class="btn btn-soft btn-sm" data-alisten="${item.id}" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+
+    const inp = document.getElementById('analysisSearchInput');
+    inp.oninput = (e) => {
+      ui.analysisSearch = e.target.value;
+      renderAnalysis();
+      const again = document.getElementById('analysisSearchInput');
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    };
+    el.querySelectorAll('[data-av]').forEach((b) => (b.onclick = () => { ui.analysisVerdict = b.dataset.av; renderAnalysis(); }));
+    el.querySelectorAll('[data-ac]').forEach((b) => (b.onclick = () => { ui.analysisCat = b.dataset.ac; renderAnalysis(); }));
+    el.querySelectorAll('[data-alisten]').forEach((b) => (b.onclick = () => {
+      const item = allItems.find((x) => x.id === b.dataset.alisten);
+      if (!item) return;
+      const title = L(item.name);
+      const txt = isEn()
+        ? `${title}. Verdict: ${t(item.verdict)}. Beneficial: ${L(item.benefits)}. Risks: ${L(item.risks)}. Reason: ${L(item.reason)}. Better swap: ${L(item.alternative)}.`
+        : `تحليل ${title}. التقييم: ${t(item.verdict)}. النافع والمفيد: ${L(item.benefits)}. الضار أو ما ينصح بتقليله: ${L(item.risks)}. السبب الغذائي: ${L(item.reason)}. البديل الصحي الأفضل: ${L(item.alternative)}.`;
+      speakText(title, txt);
+    }));
+  }
+
+  // ==================== 4. HEALTHY EATING PLAN & DAILY LOG ====================
   function renderNutrition() {
-    const totals = getTodayTotals();
-    const target = state.settings.dailyCalorieTarget || 2000;
+    const el = document.getElementById('view-nutrition');
+    const goal = state.mealPlanGoal || 'balanced';
+    const plan = Data.MEAL_PLANS[goal] || Data.MEAL_PLANS.balanced;
+    const cals = getTodayCalories();
+    const calTarget = state.settings.dailyCalorieTarget || 2000;
     const water = state.dailyLog.waterCups || 0;
     const waterTarget = state.settings.dailyWaterTarget || 8;
-    const planKey = state.mealPlanGoal || 'balanced';
-    const plan = locMealPlan(planKey);
 
-    $('#view-nutrition').innerHTML = `
+    el.innerHTML = `
       <div class="grid-2">
         <div class="card">
-          <h2 class="card-title">${t('waterTitle')}</h2>
-          <p class="card-sub">${isEn()
-            ? `Daily target: <strong>${waterTarget} cups</strong> (${(waterTarget * 0.25).toFixed(1)} L) — completed <strong>${water}</strong> cups.`
-            : `الهدف اليومي: <strong>${waterTarget} أكواب</strong> (${(waterTarget * 0.25).toFixed(1)} لتر) — شربت حتى الآن <strong>${water}</strong> أكواب.`}</p>
-          <div class="progress-track"><div class="progress-fill sky" style="width:${Math.min(100, Math.round((water / waterTarget) * 100))}%"></div></div>
-          <div class="water-cups">
-            ${Array.from({ length: Math.max(8, waterTarget) }, (_, idx) => {
-              const n = idx + 1;
-              return `<button class="cup-btn ${n <= water ? 'filled' : ''}" type="button" data-cup="${n}">💧 ${n}</button>`;
-            }).join('')}
+          <div class="card-head">
+            <h2 class="card-title">${Ico.badge('fire', 'amber', 'sm')} ${isEn() ? 'Daily Calorie Log' : 'سجل السعرات اليومي'}</h2>
+            <strong>${cals} / ${calTarget} ${t('kcal')}</strong>
           </div>
+          <div class="progress-bar" style="margin-bottom:12px;"><div class="progress-fill" style="width:${Math.min(100, Math.round((cals / calTarget) * 100))}%"></div></div>
+          <form id="addMealForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <input class="input" id="mealNameIn" placeholder="${isEn() ? 'Meal name' : 'اسم الوجبة'}" required style="flex:2;min-width:140px;">
+            <input class="input" id="mealCalIn" type="number" min="1" placeholder="${t('kcal')}" required style="flex:1;min-width:90px;">
+            <button class="btn btn-primary btn-sm" type="submit">➕ ${isEn() ? 'Add' : 'إضافة'}</button>
+          </form>
+          ${(state.dailyLog.meals || []).length ? state.dailyLog.meals.map((m) => `
+            <div class="check-item" style="justify-content:space-between;">
+              <div><strong>${m.name}</strong> <span class="muted-sm">(${m.calories} ${t('kcal')} • ${m.time})</span></div>
+              <button class="btn btn-danger btn-sm" data-delmeal="${m.id}" type="button">✕</button>
+            </div>
+          `).join('') : `<p class="muted-sm">${isEn() ? 'No meals logged yet today. Add one above or from Recipes!' : 'لم تسجّل وجبات اليوم بعد. أضف وجبة من هنا أو من مكتبة الوصفات!'}</p>`}
         </div>
 
         <div class="card">
-          <h2 class="card-title">${t('foodLogTitle')}</h2>
-          <div class="grid-4" style="margin-bottom:10px;">
-            <div class="stat-box"><div class="stat-val">${totals.cal}</div><div class="stat-lbl">${t('kcalUnit')} / ${target}</div></div>
-            <div class="stat-box"><div class="stat-val">${totals.p}${t('gUnit')}</div><div class="stat-lbl">${t('protein')}</div></div>
-            <div class="stat-box"><div class="stat-val">${totals.c}${t('gUnit')}</div><div class="stat-lbl">${t('carbs')}</div></div>
-            <div class="stat-box"><div class="stat-val">${totals.f}${t('gUnit')}</div><div class="stat-lbl">${t('fat')}</div></div>
+          <div class="card-head">
+            <h2 class="card-title">${Ico.badge('water', 'sky', 'sm')} ${isEn() ? 'Daily Water Tracker' : 'متابعة شرب الماء اليومي'}</h2>
+            <strong>${water} / ${waterTarget} ${isEn() ? 'cups' : 'أكواب'}</strong>
           </div>
-          <div class="form-grid cols-2" style="margin-bottom:10px;">
-            <input class="input" id="quickMealName" placeholder="${isEn() ? 'Meal name' : 'اسم الوجبة'}">
-            <input class="input" id="quickMealCal" type="number" min="1" placeholder="${isEn() ? 'Calories (e.g. 320)' : 'السعرات (مثلاً 320)'}">
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button class="btn btn-primary btn-sm" id="addCustomMealBtn" type="button">${t('addToLog')}</button>
-            <button class="btn btn-soft btn-sm" type="button" data-nav="scanner">📷 ${t('scanFood')}</button>
-          </div>
-          <div>
-            ${state.dailyLog.meals.length ? state.dailyLog.meals.map((m) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border:1px solid var(--border);border-radius:12px;margin-bottom:7px;background:var(--surface-2);">
-                <div>
-                  <strong>${esc(m.name)}</strong>
-                  <div style="font-size:0.78rem;color:var(--text-muted);">🔥 ${m.cal} ${t('kcalUnit')} • ${t('protein')} ${m.p}${t('gUnit')} • ${t('carbs')} ${m.c}${t('gUnit')}</div>
-                </div>
-                <button class="btn btn-danger btn-sm" type="button" data-del-meal="${m.id}">${t('deleteBtn')}</button>
-              </div>
-            `).join('') : `<p style="color:var(--text-muted);font-size:0.9rem;">${isEn() ? 'No meals logged yet today.' : 'لم تسجّل وجبات اليوم بعد — أضف وجبتك الأولى أو اختر من الوصفات.'}</p>`}
+          <div class="progress-bar" style="margin-bottom:14px;"><div class="progress-fill" style="width:${Math.min(100, Math.round((water / waterTarget) * 100))}%;background:linear-gradient(90deg,#0284c7,#14b8a6);"></div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="wPlusBtn" type="button">+1 💧 ${isEn() ? 'Add Cup (250ml)' : 'إضافة كوب (250 مل)'}</button>
+            <button class="btn btn-soft" id="wMinusBtn" type="button">-1</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-          <h2 class="card-title" style="margin:0;">${t('weeklyPlanTitle')}</h2>
-          <button class="btn btn-soft btn-sm" id="listenPlanBtn" type="button">${t('listenBtn')}</button>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('nutrition', 'emerald', 'sm')} ${isEn() ? '7-Day Healthy Meal Plan' : 'جدول الأكل الصحي الأسبوعي (7 أيام)'}</h2>
+          <div class="chip-row" style="margin:0;">
+            ${Object.keys(Data.MEAL_PLANS).map((k) => `<button class="chip ${goal === k ? 'active' : ''}" data-goal="${k}" type="button">${L(Data.MEAL_PLANS[k].name)}</button>`).join('')}
+          </div>
         </div>
-        <div class="tabs-row">
-          <button class="tab-btn ${planKey === 'balanced' ? 'active' : ''}" type="button" data-plan="balanced">${t('planBalanced')}</button>
-          <button class="tab-btn ${planKey === 'weightloss' ? 'active' : ''}" type="button" data-plan="weightloss">${t('planWeightloss')}</button>
-          <button class="tab-btn ${planKey === 'muscle' ? 'active' : ''}" type="button" data-plan="muscle">${t('planMuscle')}</button>
-        </div>
-        <p class="card-sub" style="margin-top:0;">${esc(plan.name)}</p>
         <div class="grid-2">
           ${plan.days.map((d, idx) => `
-            <div style="border:1px solid var(--border);border-radius:14px;padding:13px;background:var(--surface-2);">
+            <div class="stat-box" style="gap:6px;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="color:var(--primary);font-size:1.02rem;">📆 ${esc(d.day)}</strong>
-                <button class="btn btn-soft btn-sm" type="button" data-speak-day="${idx}">🔊</button>
+                <strong style="color:var(--primary);font-size:1rem;">📅 ${L(d.day)}</strong>
+                <button class="btn btn-soft btn-sm" data-planlisten="${idx}" type="button">${Ico.icon('audio', 15)}</button>
               </div>
-              <div style="font-size:0.86rem;margin-top:6px;">
-                <div><strong>${t('breakfast')}:</strong> ${esc(d.b)}</div>
-                <div><strong>${t('lunch')}:</strong> ${esc(d.l)}</div>
-                <div><strong>${t('snack')}:</strong> ${esc(d.s)}</div>
-                <div><strong>${t('dinner')}:</strong> ${esc(d.d)}</div>
-              </div>
+              <div class="muted-sm"><strong>☀️ ${isEn() ? 'Breakfast:' : 'الفطار:'}</strong> ${L(d.b)}</div>
+              <div class="muted-sm"><strong>🍽️ ${isEn() ? 'Lunch:' : 'الغداء:'}</strong> ${L(d.l)}</div>
+              <div class="muted-sm"><strong>🌙 ${isEn() ? 'Dinner:' : 'العشاء:'}</strong> ${L(d.d)}</div>
+              <div class="muted-sm"><strong>🥜 ${isEn() ? 'Snack:' : 'سناك:'}</strong> ${L(d.s)}</div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
 
-    $$('[data-cup]', $('#view-nutrition')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const n = Number(b.dataset.cup);
-        state.dailyLog.waterCups = state.dailyLog.waterCups === n ? n - 1 : n;
-        persist(); playChime(780, 0.1); renderNutrition();
-      })
-    );
-    $('#addCustomMealBtn').addEventListener('click', () => {
-      const name = $('#quickMealName').value.trim();
-      const cal = Number($('#quickMealCal').value);
-      if (!name || !cal) return toast(isEn() ? 'Enter meal name and calories first.' : 'أدخل اسم الوجبة والسعرات أولاً');
-      addMealToLog({ name, cal, p: Math.round((cal * 0.22) / 4), c: Math.round((cal * 0.48) / 4), f: Math.round((cal * 0.3) / 9) });
+    document.getElementById('addMealForm').onsubmit = (e) => {
+      e.preventDefault();
+      const n = document.getElementById('mealNameIn').value.trim();
+      const c = Number(document.getElementById('mealCalIn').value);
+      if (n && c > 0) { addMealToLog(n, c); renderNutrition(); }
+    };
+    el.querySelectorAll('[data-delmeal]').forEach((b) => (b.onclick = () => {
+      state.dailyLog.meals = state.dailyLog.meals.filter((m) => m.id !== b.dataset.delmeal);
+      saveState();
       renderNutrition();
-    });
-    $$('[data-del-meal]', $('#view-nutrition')).forEach((b) =>
-      b.addEventListener('click', () => {
-        state.dailyLog.meals = state.dailyLog.meals.filter((m) => m.id !== b.dataset.delMeal);
-        persist(); renderNutrition();
-      })
-    );
-    $$('[data-plan]', $('#view-nutrition')).forEach((b) =>
-      b.addEventListener('click', () => { state.mealPlanGoal = b.dataset.plan; persist(); renderNutrition(); })
-    );
-    $('#listenPlanBtn').addEventListener('click', () => {
-      const txt = `${plan.name}. ` + plan.days.map((d) =>
-        `${d.day}: ${t('breakfast')} ${d.b}, ${t('lunch')} ${d.l}, ${t('snack')} ${d.s}, ${t('dinner')} ${d.d}.`
-      ).join(' ');
-      listenContent(plan.name, txt);
-    });
-    $$('[data-speak-day]', $('#view-nutrition')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const d = plan.days[Number(b.dataset.speakDay)];
-        if (!d) return;
-        const txt = `${d.day}. ${t('breakfast')}: ${d.b}. ${t('lunch')}: ${d.l}. ${t('snack')}: ${d.s}. ${t('dinner')}: ${d.d}.`;
-        listenContent(d.day, txt);
-      })
-    );
+    }));
+    document.getElementById('wPlusBtn').onclick = () => { state.dailyLog.waterCups = water + 1; saveState(); beep(780, 90); renderNutrition(); };
+    document.getElementById('wMinusBtn').onclick = () => { state.dailyLog.waterCups = Math.max(0, water - 1); saveState(); renderNutrition(); };
+    el.querySelectorAll('[data-goal]').forEach((b) => (b.onclick = () => { state.mealPlanGoal = b.dataset.goal; saveState(); renderNutrition(); }));
+    el.querySelectorAll('[data-planlisten]').forEach((b) => (b.onclick = () => {
+      const d = plan.days[Number(b.dataset.planlisten)];
+      if (!d) return;
+      const txt = isEn()
+        ? `${L(d.day)} meal plan. Breakfast: ${L(d.b)}. Lunch: ${L(d.l)}. Dinner: ${L(d.d)}. Snack: ${L(d.s)}.`
+        : `جدول يوم ${L(d.day)}. الفطار: ${L(d.b)}. الغداء: ${L(d.l)}. العشاء: ${L(d.d)}. السناك: ${L(d.s)}.`;
+      speakText(L(d.day), txt);
+    }));
   }
 
-  // ==================== 4. ADVANCED 4-MODE CALCULATOR ====================
-  function renderCalculator() {
-    const p = state.profile;
-    $('#view-calculator').innerHTML = `
-      <div class="card">
-        <h2 class="card-title">${t('calcTitle')}</h2>
-        <div class="tabs-row">
-          <button class="tab-btn ${activeCalcTab === 'macros' ? 'active' : ''}" type="button" data-ctab="macros">${t('calcTabMacros')}</button>
-          <button class="tab-btn ${activeCalcTab === 'bmi' ? 'active' : ''}" type="button" data-ctab="bmi">${t('calcTabBmi')}</button>
-          <button class="tab-btn ${activeCalcTab === 'kitchen' ? 'active' : ''}" type="button" data-ctab="kitchen">${t('calcTabKitchen')}</button>
-          <button class="tab-btn ${activeCalcTab === 'quick' ? 'active' : ''}" type="button" data-ctab="quick">${t('calcTabQuick')}</button>
-        </div>
-        <div id="calcBody"></div>
-      </div>
-    `;
-
-    $$('[data-ctab]', $('#view-calculator')).forEach((b) =>
-      b.addEventListener('click', () => { activeCalcTab = b.dataset.ctab; renderCalculator(); })
-    );
-
-    const body = $('#calcBody');
-    if (activeCalcTab === 'macros' || activeCalcTab === 'bmi') {
-      const bmr = p.gender === 'male'
-        ? (10 * p.weight) + (6.25 * p.height) - (5 * p.age) + 5
-        : (10 * p.weight) + (6.25 * p.height) - (5 * p.age) - 161;
-      const tdee = Math.round(bmr * Number(p.activity));
-      const goalDelta = p.goal === 'lose' ? -450 : p.goal === 'gain' ? 350 : 0;
-      const targetCal = Math.max(1200, tdee + goalDelta);
-      const protein = Math.round((targetCal * 0.28) / 4);
-      const carbs = Math.round((targetCal * 0.44) / 4);
-      const fat = Math.round((targetCal * 0.28) / 9);
-      const fiber = Math.round((targetCal / 1000) * 14);
-      const hm = p.height / 100;
-      const bmi = +(p.weight / (hm * hm)).toFixed(1);
-      const bmiLabel = isEn()
-        ? (bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy Weight' : bmi < 30 ? 'Overweight' : 'Obese — gradual plan advised')
-        : (bmi < 18.5 ? 'نحافة' : bmi < 25 ? 'وزن مثالي وصحي' : bmi < 30 ? 'زيادة وزن بسيطة' : 'سمنة — يُنصح بخطة متدرجة');
-      const waterLiters = +(p.weight * 0.033).toFixed(2);
-      const waterCups = Math.max(6, Math.round(waterLiters / 0.25));
-      const idealMin = Math.round(18.5 * hm * hm);
-      const idealMax = Math.round(24.9 * hm * hm);
-
-      body.innerHTML = `
-        <div class="form-grid cols-2" style="margin-bottom:14px;">
-          <div class="field"><label>${t('gender')}</label>
-            <select class="select" id="cGender"><option value="male" ${p.gender === 'male' ? 'selected' : ''}>${t('male')}</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>${t('female')}</option></select>
-          </div>
-          <div class="field"><label>${t('age')}</label><input class="input" id="cAge" type="number" min="12" max="95" value="${p.age}"></div>
-          <div class="field"><label>${t('weight')}</label><input class="input" id="cWeight" type="number" min="30" max="250" value="${p.weight}"></div>
-          <div class="field"><label>${t('height')}</label><input class="input" id="cHeight" type="number" min="120" max="230" value="${p.height}"></div>
-          <div class="field"><label>${t('activity')}</label>
-            <select class="select" id="cActivity">
-              <option value="1.2" ${p.activity == 1.2 ? 'selected' : ''}>${isEn() ? 'Sedentary (Desk job)' : 'خامل (عمل مكتبي)'}</option>
-              <option value="1.375" ${p.activity == 1.375 ? 'selected' : ''}>${isEn() ? 'Light (1-3 days/week)' : 'نشاط خفيف (1–3 أيام/أسبوع)'}</option>
-              <option value="1.55" ${p.activity == 1.55 ? 'selected' : ''}>${isEn() ? 'Moderate (3-5 days/week)' : 'نشاط متوسط (3–5 أيام/أسبوع)'}</option>
-              <option value="1.725" ${p.activity == 1.725 ? 'selected' : ''}>${isEn() ? 'High (6-7 days/week)' : 'نشاط عالٍ (6–7 أيام/أسبوع)'}</option>
-            </select>
-          </div>
-          <div class="field"><label>${t('goal')}</label>
-            <select class="select" id="cGoal">
-              <option value="lose" ${p.goal === 'lose' ? 'selected' : ''}>${isEn() ? 'Healthy Weight Loss' : 'إنقاص الوزن الصحي'}</option>
-              <option value="maintain" ${p.goal === 'maintain' ? 'selected' : ''}>${isEn() ? 'Maintain Balance' : 'الحفاظ على التوازن'}</option>
-              <option value="gain" ${p.goal === 'gain' ? 'selected' : ''}>${isEn() ? 'Build Muscle & Gain' : 'بناء العضل وزيادة الوزن'}</option>
-            </select>
-          </div>
-        </div>
-
-        ${activeCalcTab === 'macros' ? `
-          <div class="grid-4" style="margin-bottom:12px;">
-            <div class="stat-box"><div class="stat-val">${targetCal}</div><div class="stat-lbl">🔥 ${t('kcalUnit')}/${isEn() ? 'day' : 'يوم'}</div></div>
-            <div class="stat-box"><div class="stat-val">${protein} ${t('gUnit')}</div><div class="stat-lbl">🥩 ${t('protein')} (28%)</div></div>
-            <div class="stat-box"><div class="stat-val">${carbs} ${t('gUnit')}</div><div class="stat-lbl">🌾 ${t('carbs')} (44%)</div></div>
-            <div class="stat-box"><div class="stat-val">${fat} ${t('gUnit')}</div><div class="stat-lbl">🥑 ${t('fat')} (28%)</div></div>
-          </div>
-          <div class="badge green" style="margin-bottom:12px;">🌿 ${isEn() ? `Recommended daily fiber: ${fiber}g` : `احتياج الألياف المقترح: ${fiber} جم يومياً`}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary" id="applyTargetsBtn" type="button">${t('applyTargets')}</button>
-            <button class="btn btn-soft" id="listenCalcBtn" type="button">${t('listenSummary')}</button>
-          </div>
-        ` : `
-          <div class="grid-4" style="margin-bottom:12px;">
-            <div class="stat-box"><div class="stat-val">${bmi}</div><div class="stat-lbl">⚖️ BMI (${bmiLabel})</div></div>
-            <div class="stat-box"><div class="stat-val">${Math.round(bmr)}</div><div class="stat-lbl">🔥 BMR</div></div>
-            <div class="stat-box"><div class="stat-val">${tdee}</div><div class="stat-lbl">⚡ TDEE</div></div>
-            <div class="stat-box"><div class="stat-val">${waterLiters} ${isEn() ? 'L' : 'لتر'}</div><div class="stat-lbl">💧 ${waterCups} ${isEn() ? 'cups' : 'أكواب'}</div></div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <span class="badge sky">🎯 ${isEn() ? `Healthy weight range: ${idealMin}–${idealMax} kg` : `نطاق الوزن الصحي لطولك: ${idealMin} – ${idealMax} كجم`}</span>
-            <button class="btn btn-soft btn-sm" id="listenCalcBtn" type="button">${t('listenSummary')}</button>
-          </div>
-        `}
-      `;
-
-      ['#cGender', '#cAge', '#cWeight', '#cHeight', '#cActivity', '#cGoal'].forEach((sel) => {
-        $(sel).addEventListener('change', () => {
-          state.profile.gender = $('#cGender').value;
-          state.profile.age = Number($('#cAge').value) || 28;
-          state.profile.weight = Number($('#cWeight').value) || 75;
-          state.profile.height = Number($('#cHeight').value) || 175;
-          state.profile.activity = Number($('#cActivity').value) || 1.55;
-          state.profile.goal = $('#cGoal').value;
-          persist();
-          renderCalculator();
-        });
-      });
-
-      const applyBtn = $('#applyTargetsBtn');
-      if (applyBtn) {
-        applyBtn.addEventListener('click', () => {
-          state.settings.dailyCalorieTarget = targetCal;
-          state.settings.dailyProteinTarget = protein;
-          state.settings.dailyCarbsTarget = carbs;
-          state.settings.dailyFatTarget = fat;
-          state.settings.dailyWaterTarget = waterCups;
-          persist(); playChime(760, 0.16);
-          toast(isEn() ? '✅ Daily calorie, macro & water targets updated!' : '✅ تم تحديث أهدافك اليومية للسعرات والماكروز والماء بنجاح!');
-        });
-      }
-      const listenCalc = $('#listenCalcBtn');
-      if (listenCalc) {
-        listenCalc.addEventListener('click', () => {
-          const txt = isEn()
-            ? `Your daily health results: Target calories ${targetCal} per day, protein ${protein} grams, carbs ${carbs} grams, healthy fats ${fat} grams, fiber ${fiber} grams. Your body mass index is ${bmi}, which is ${bmiLabel}. Daily water need is ${waterLiters} liters, about ${waterCups} cups.`
-            : `نتائج حاسبتك الصحية: احتياجك اليومي ${targetCal} سعرة حرارية، منها ${protein} جرام بروتين، ${carbs} جرام كربوهيدرات، ${fat} جرام دهون صحية، و ${fiber} جرام ألياف. مؤشر كتلة الجسم هو ${bmi} وهو ${bmiLabel}. واحتياجك اليومي من الماء ${waterLiters} لتر أي نحو ${waterCups} أكواب.`;
-          listenContent(t('calcTitle'), txt);
-        });
-      }
-    } else if (activeCalcTab === 'kitchen') {
-      body.innerHTML = `
-        <div class="grid-2">
-          <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-2);">
-            <h3 style="margin:0 0 10px;">🥄 ${isEn() ? 'Kitchen Units & Oven Temp Converter' : 'محوّل وحدات المطبخ والحرارة'}</h3>
-            <div class="form-grid">
-              <div class="field"><label>${isEn() ? 'Value' : 'القيمة'}</label><input class="input" id="kVal" type="number" value="1"></div>
-              <div class="field"><label>${isEn() ? 'Conversion' : 'التحويل'}</label>
-                <select class="select" id="kConv">
-                  <option value="cup_ml">${isEn() ? 'Cup → ml (240 ml)' : 'كوب قياسي ⇦ ملليلتر (240 مل)'}</option>
-                  <option value="tbsp_ml">${isEn() ? 'Tablespoon → ml (15 ml)' : 'ملعقة كبيرة ⇦ ملليلتر (15 مل)'}</option>
-                  <option value="tsp_ml">${isEn() ? 'Teaspoon → ml (5 ml)' : 'ملعقة صغيرة ⇦ ملليلتر (5 مل)'}</option>
-                  <option value="oz_g">${isEn() ? 'Ounce (oz) → grams (28.35 g)' : 'أونصة (oz) ⇦ جرام (28.35 جم)'}</option>
-                  <option value="lb_kg">${isEn() ? 'Pound (lb) → kg (0.453 kg)' : 'رطل (lb) ⇦ كيلوجرام (0.453 كجم)'}</option>
-                  <option value="c_f">${isEn() ? 'Celsius °C → Fahrenheit °F' : 'درجة مئوية °C ⇦ فهرنهايت °F'}</option>
-                  <option value="f_c">${isEn() ? 'Fahrenheit °F → Celsius °C' : 'فهرنهايت °F ⇦ درجة مئوية °C'}</option>
-                </select>
-              </div>
-              <div class="stat-box"><div class="stat-val" id="kOut">240 ${isEn() ? 'ml' : 'مل'}</div><div class="stat-lbl">${isEn() ? 'Instant Result' : 'النتيجة الفورية'}</div></div>
-            </div>
-          </div>
-
-          <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-2);">
-            <h3 style="margin:0 0 10px;">👨‍👩‍👧‍👦 ${isEn() ? 'Recipe Servings Scaler' : 'تعديل مقادير الوصفة حسب عدد الأفراد'}</h3>
-            <div class="form-grid cols-2">
-              <div class="field"><label>${isEn() ? 'Original Servings' : 'الأفراد الأصلي'}</label><input class="input" id="sOrig" type="number" min="1" value="2"></div>
-              <div class="field"><label>${isEn() ? 'Target Servings' : 'الأفراد المطلوب'}</label><input class="input" id="sNew" type="number" min="1" value="5"></div>
-              <div class="field"><label>${isEn() ? 'Ingredient Qty' : 'كمية المكون الأصلية'}</label><input class="input" id="sQty" type="number" min="0.1" step="0.5" value="100"></div>
-              <div class="field"><label>${isEn() ? 'Unit' : 'الوحدة'}</label><input class="input" id="sUnit" value="${isEn() ? 'grams' : 'جرام'}"></div>
-            </div>
-            <div class="stat-box" style="margin-top:10px;"><div class="stat-val" id="sOut">250 ${isEn() ? 'grams' : 'جرام'}</div><div class="stat-lbl">${isEn() ? 'Scaled Quantity' : 'الكمية المعدّلة بدقة'}</div></div>
-          </div>
-        </div>
-      `;
-
-      const calcKitchen = () => {
-        const v = Number($('#kVal').value) || 0;
-        const type = $('#kConv').value;
-        const ml = isEn() ? 'ml' : 'مل', g = isEn() ? 'g' : 'جم', kg = isEn() ? 'kg' : 'كجم';
-        let res = '';
-        if (type === 'cup_ml') res = `${+(v * 240).toFixed(1)} ${ml}`;
-        else if (type === 'tbsp_ml') res = `${+(v * 15).toFixed(1)} ${ml}`;
-        else if (type === 'tsp_ml') res = `${+(v * 5).toFixed(1)} ${ml}`;
-        else if (type === 'oz_g') res = `${+(v * 28.35).toFixed(1)} ${g}`;
-        else if (type === 'lb_kg') res = `${+(v * 0.4536).toFixed(2)} ${kg}`;
-        else if (type === 'c_f') res = `${+((v * 9) / 5 + 32).toFixed(1)} °F`;
-        else if (type === 'f_c') res = `${+(((v - 32) * 5) / 9).toFixed(1)} °C`;
-        $('#kOut').textContent = res;
-      };
-      const calcScale = () => {
-        const o = Math.max(1, Number($('#sOrig').value) || 1);
-        const n = Math.max(1, Number($('#sNew').value) || 1);
-        const q = Number($('#sQty').value) || 0;
-        $('#sOut').textContent = `${+((q * n) / o).toFixed(2)} ${$('#sUnit').value || ''}`;
-      };
-      $('#kVal').addEventListener('input', calcKitchen);
-      $('#kConv').addEventListener('change', calcKitchen);
-      ['#sOrig', '#sNew', '#sQty', '#sUnit'].forEach((s) => $(s).addEventListener('input', calcScale));
-    } else {
-      body.innerHTML = `
-        <div style="max-width:360px;margin:0 auto;">
-          <div class="calc-display" id="qDisplay">${esc(quickExpr || '0')}</div>
-          <div class="calc-pad">
-            ${['C', '⌫', '%', '/', '7', '8', '9', '*', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '00', '='].map((k) => {
-              const cls = k === '=' ? 'eq' : ['C', '⌫', '%', '/', '*', '-', '+'].includes(k) ? 'op' : '';
-              return `<button class="calc-key ${cls}" type="button" data-qkey="${k}">${k}</button>`;
-            }).join('')}
-          </div>
-        </div>
-      `;
-      $$('[data-qkey]', body).forEach((b) =>
-        b.addEventListener('click', () => {
-          const k = b.dataset.qkey;
-          if (k === 'C') quickExpr = '';
-          else if (k === '⌫') quickExpr = quickExpr.slice(0, -1);
-          else if (k === '=') {
-            try {
-              const safe = quickExpr.replace(/[^0-9+\-*/.%() ]/g, '');
-              const val = Function(`"use strict"; return (${safe || 0})`)();
-              quickExpr = Number.isFinite(val) ? String(+val.toFixed(4)) : 'Error';
-            } catch (_) { quickExpr = 'Error'; }
-          } else {
-            if (quickExpr === 'Error') quickExpr = '';
-            quickExpr += k;
-          }
-          $('#qDisplay').textContent = quickExpr || '0';
-        })
-      );
-    }
-  }
-
-  // ==================== 5. CAMERA & COMPREHENSIVE SCANNER ====================
+  // ==================== 5. CAMERA & UNIVERSAL SCANNER ====================
   function renderScanner() {
-    $('#view-scanner').innerHTML = `
+    const el = document.getElementById('view-scanner');
+    const mode = ui.scannerMode;
+
+    // Match fridge ingredients against the full 62-recipe library!
+    const fridgeList = state.fridgeItems || [];
+    const matchedRecipes = RECIPES.map((r) => {
+      const hay = `${r.title.ar} ${r.ingredients.ar.join(' ')} ${r.title.en} ${r.ingredients.en.join(' ')}`.toLowerCase();
+      const hits = fridgeList.filter((ing) => hay.includes(ing.toLowerCase()));
+      return { r, hits };
+    }).filter((x) => x.hits.length > 0).sort((a, b) => b.hits.length - a.hits.length).slice(0, 8);
+
+    el.innerHTML = `
       <div class="card">
-        <h2 class="card-title">${t('scannerTitle')}</h2>
-        <p class="card-sub">${t('scannerSub')}</p>
-
-        <div class="tabs-row">
-          <button class="tab-btn ${activeScanTab === 'fridge' ? 'active' : ''}" type="button" data-stab="fridge">${t('scanFridge')}</button>
-          <button class="tab-btn ${activeScanTab === 'food' ? 'active' : ''}" type="button" data-stab="food">${t('scanFood')}</button>
-          <button class="tab-btn ${activeScanTab === 'notes' ? 'active' : ''}" type="button" data-stab="notes">${t('scanNotes')}</button>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('scanner', 'sky', 'sm')} ${isEn() ? 'Camera & Universal Scanner' : 'الكاميرا والماسح الضوئي الشامل'}</h2>
+        </div>
+        <div class="chip-row">
+          <button class="chip ${mode === 'fridge' ? 'active' : ''}" data-sm="fridge" type="button">🧊 ${isEn() ? 'Fridge & Ingredients' : 'مسح الثلاجة والمكونات'}</button>
+          <button class="chip ${mode === 'food' ? 'active' : ''}" data-sm="food" type="button">🍽️ ${isEn() ? 'Meal & Calories' : 'مسح الأكل والسعرات'}</button>
+          <button class="chip ${mode === 'notes' ? 'active' : ''}" data-sm="notes" type="button">📄 ${isEn() ? 'Products & Notes' : 'مسح المنتجات والملاحظات'}</button>
         </div>
 
-        <div class="camera-stage ${scanEnhanced ? 'scan-enhanced' : ''}" id="cameraStage">
-          ${capturedImageUrl ? `<img src="${capturedImageUrl}" alt="Captured scan">` : `
-            <div class="camera-placeholder">
-              <div style="font-size:2.4rem;">📷</div>
-              <strong>${isEn() ? 'Tap "Start Camera" or "Upload Image"' : 'اضغط «تشغيل الكاميرا» أو «رفع صورة من الجهاز»'}</strong>
-              <div style="font-size:0.84rem;margin-top:4px;">${isEn() ? 'Works on mobile, tablet & desktop — with instant manual editing.' : 'يعمل على الموبايل والتابلت والكمبيوتر — ويدعم الإدخال اليدوي الفوري.'}</div>
-            </div>
-          `}
+        <div class="camera-stage" id="cameraStage">
+          ${ui.scannerImageData
+            ? `<img src="${ui.scannerImageData}" alt="Captured" style="${ui.scannerEnhanced ? 'filter:contrast(1.35) brightness(1.06) saturate(1.1);' : ''}">`
+            : `<video id="liveCamVideo" autoplay playsinline muted style="display:none;"></video>
+               <div id="camPlaceholder" style="padding:28px;text-align:center;color:#cbd5e1;">
+                 <div style="font-size:2.2rem;margin-bottom:6px;">📷</div>
+                 <div>${isEn() ? 'Start Live Camera or Upload a Photo from your device' : 'شغّل الكاميرا المباشرة أو ارفع صورة من جهازك للمسح الفوري'}</div>
+               </div>`}
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-          <button class="btn btn-primary btn-sm" id="startCamBtn" type="button">${t('startCam')}</button>
-          <button class="btn btn-accent btn-sm" id="snapCamBtn" type="button" style="display:none;">${t('snapCam')}</button>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <button class="btn btn-primary btn-sm" id="startCamBtn" type="button">📷 ${isEn() ? 'Live Camera' : 'تشغيل الكاميرا'}</button>
+          <button class="btn btn-emerald btn-sm" id="snapCamBtn" type="button" style="display:none;">📸 ${isEn() ? 'Capture' : 'التقاط صورة'}</button>
           <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-            ${t('uploadImg')}
+            🖼️ ${isEn() ? 'Upload Image' : 'رفع صورة من الجهاز'}
             <input type="file" id="uploadScanImg" accept="image/*" hidden>
           </label>
-          <button class="btn btn-outline btn-sm" id="toggleEnhanceBtn" type="button">${scanEnhanced ? t('enhanceOn') : t('enhanceOff')}</button>
-          ${capturedImageUrl ? `<button class="btn btn-danger btn-sm" id="clearScanImgBtn" type="button">${t('clearImg')}</button>` : ''}
+          ${ui.scannerImageData ? `
+            <button class="btn btn-outline btn-sm" id="toggleEnhanceBtn" type="button">✨ ${isEn() ? 'Clarity Filter' : 'فلتر توضيح المسح'}</button>
+            <button class="btn btn-danger btn-sm" id="clearScanImgBtn" type="button">✕ ${isEn() ? 'Clear' : 'مسح الصورة'}</button>
+          ` : ''}
         </div>
-
-        <div id="scannerModeBody"></div>
       </div>
-    `;
 
-    $$('[data-stab]', $('#view-scanner')).forEach((b) =>
-      b.addEventListener('click', () => { activeScanTab = b.dataset.stab; renderScanner(); })
-    );
-    $('#startCamBtn').addEventListener('click', startLiveCamera);
-    $('#snapCamBtn').addEventListener('click', captureFromCamera);
-    $('#uploadScanImg').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      stopCamera();
-      const reader = new FileReader();
-      reader.onload = () => {
-        capturedImageUrl = reader.result;
-        toast(isEn() ? '✅ Image loaded — analyze or edit details below.' : '✅ تم تحميل الصورة — يمكنك تحليلها أو تعديل البيانات أدناه');
-        renderScanner();
-      };
-      reader.readAsDataURL(file);
-    });
-    $('#toggleEnhanceBtn').addEventListener('click', () => { scanEnhanced = !scanEnhanced; renderScanner(); });
-    const clearBtn = $('#clearScanImgBtn');
-    if (clearBtn) clearBtn.addEventListener('click', () => { capturedImageUrl = ''; renderScanner(); });
-
-    if (activeScanTab === 'fridge') renderFridgeScanner();
-    else if (activeScanTab === 'food') renderFoodScanner();
-    else renderNotesScanner();
-  }
-
-  async function startLiveCamera() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast(isEn() ? 'Live camera unavailable here — use Upload Image.' : 'الكاميرا المباشرة غير متاحة هنا — استخدم زر «رفع صورة من الجهاز»');
-      return;
-    }
-    try {
-      stopCamera();
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-      $('#cameraStage').innerHTML = '<video id="liveVideo" autoplay playsinline muted></video>';
-      $('#liveVideo').srcObject = cameraStream;
-      $('#snapCamBtn').style.display = 'inline-flex';
-      toast(isEn() ? '📸 Camera live — tap Capture Photo.' : '📸 الكاميرا تعمل الآن — وجّهها ثم اضغط «التقاط صورة»');
-    } catch (_) {
-      toast(isEn() ? 'Camera permission denied — use Upload Image.' : 'تعذّر الوصول للكاميرا — تأكد من الإذن أو استخدم «رفع صورة من الجهاز»');
-    }
-  }
-
-  function captureFromCamera() {
-    const video = $('#liveVideo');
-    if (!video) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    capturedImageUrl = canvas.toDataURL('image/jpeg', 0.86);
-    stopCamera(); playChime(880, 0.12);
-    toast(isEn() ? '⚡ Photo captured!' : '⚡ تم التقاط الصورة بنجاح!');
-    renderScanner();
-  }
-
-  function renderFridgeScanner() {
-    const selected = state.fridgeItems || [];
-    const ranked = DATA.recipes
-      .map((r) => {
-        const matched = r.tags.filter((tg) => selected.includes(tg));
-        return { recipe: locRecipe(r), matched, pct: Math.round((matched.length / r.tags.length) * 100) };
-      })
-      .filter((x) => x.matched.length > 0)
-      .sort((a, b) => b.pct - a.pct);
-
-    $('#scannerModeBody').innerHTML = `
-      <h3 style="margin:0 0 8px;">🧊 ${isEn() ? 'Select or add available fridge ingredients' : 'حدّد أو أضف مكونات الثلاجة المتاحة لديك'}</h3>
-      <div style="display:flex;gap:8px;margin-bottom:10px;">
-        <input class="input" id="customFridgeInput" placeholder="${isEn() ? 'Add custom ingredient...' : 'أضف مكوناً يدوياً (مثل: كوسة، جزر)...'}">
-        <button class="btn btn-primary btn-sm" id="addFridgeBtn" type="button">+ ${isEn() ? 'Add' : 'إضافة'}</button>
-      </div>
-      <div class="chip-list" style="margin-bottom:14px;">
-        ${Array.from(new Set([...DATA.fridgeIngredients, ...selected])).map((ing) => `
-          <button class="chip ${selected.includes(ing) ? 'selected' : ''}" type="button" data-fing="${esc(ing)}">${esc(locFridge(ing))}</button>
-        `).join('')}
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">✨ ${isEn() ? `Instant Recipe Matches (${ranked.length})` : `وصفات مقترحة فوراً من ثلاجتك (${ranked.length})`}</h3>
-        ${ranked.length ? `<button class="btn btn-soft btn-sm" id="listenFridgeBtn" type="button">${t('listenBtn')}</button>` : ''}
-      </div>
-      <div class="grid-2">
-        ${ranked.slice(0, 6).map(({ recipe, matched, pct }) => `
-          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;background:var(--surface-2);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong>${esc(recipe.title)}</strong>
-              <span class="badge green">${isEn() ? `${pct}% match` : `تطابق ${pct}%`}</span>
-            </div>
-            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px;">${matched.map(locFridge).join(isEn() ? ', ' : '، ')} • 🔥 ${recipe.cal} ${t('kcalUnit')}</div>
-            <button class="btn btn-soft btn-sm" type="button" data-jump-recipe="${recipe.id}">${t('openSteps')}</button>
+      ${mode === 'fridge' ? `
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">🧊 ${isEn() ? 'Your Fridge Ingredients' : 'مكونات ثلاجتك المتاحة'}</h3>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <input class="input" id="addFridgeIn" placeholder="${isEn() ? 'Type an ingredient (e.g., chicken, eggs, oats)...' : 'أضف مكوناً يدوياً (مثلاً: دجاج، بيض، شوفان، طماطم)...'}">
+            <button class="btn btn-primary btn-sm" id="addFridgeBtn" type="button">➕</button>
           </div>
-        `).join('') || `<p style="color:var(--text-muted);">${isEn() ? 'Pick at least one ingredient to get recipe ideas.' : 'اختر مكوناً واحداً على الأقل لاقتراح وصفات مناسبة.'}</p>`}
-      </div>
-    `;
-
-    $$('[data-fing]', $('#scannerModeBody')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const ing = b.dataset.fing;
-        if (state.fridgeItems.includes(ing)) state.fridgeItems = state.fridgeItems.filter((x) => x !== ing);
-        else state.fridgeItems.push(ing);
-        persist(); renderFridgeScanner();
-      })
-    );
-    $('#addFridgeBtn').addEventListener('click', () => {
-      const val = $('#customFridgeInput').value.trim();
-      if (!val) return;
-      if (!state.fridgeItems.includes(val)) state.fridgeItems.push(val);
-      persist(); renderFridgeScanner();
-    });
-    $$('[data-jump-recipe]', $('#scannerModeBody')).forEach((b) =>
-      b.addEventListener('click', () => { activeRecipeId = b.dataset.jumpRecipe; navigate('recipes'); })
-    );
-    const lBtn = $('#listenFridgeBtn');
-    if (lBtn) lBtn.addEventListener('click', () => {
-      const txt = ranked.slice(0, 4).map((x) => `${x.recipe.title} (${x.pct}% , ${x.recipe.cal} ${t('kcalUnit')})`).join('. ');
-      listenContent(t('scanFridge'), txt);
-    });
-  }
-
-  function renderFoodScanner() {
-    $('#scannerModeBody').innerHTML = `
-      <h3 style="margin:0 0 10px;">🍽️ ${isEn() ? 'Estimate Meal Calories & Macros' : 'تقدير سعرات وماكروز الوجبة'}</h3>
-      <div class="form-grid cols-2" style="margin-bottom:12px;">
-        <div class="field">
-          <label>${isEn() ? 'Select Food Item' : 'اختر الصنف الغذائي'}</label>
-          <select class="select" id="scanFoodSelect">
-            ${DATA.foodsDB.map((f, i) => `<option value="${i}">${esc(locFoodName(i))} (${f.cal} ${t('kcalUnit')}/100${t('gUnit')})</option>`).join('')}
-          </select>
-        </div>
-        <div class="field">
-          <label>${isEn() ? 'Portion:' : 'الكمية المقدّرة:'} <strong id="scanGramsLbl">150 ${t('gUnit')}</strong></label>
-          <input type="range" id="scanGrams" min="30" max="500" step="10" value="150" style="width:100%;accent-color:var(--primary);margin-top:10px;">
-        </div>
-      </div>
-      <div class="grid-4" id="scanFoodMetrics" style="margin-bottom:12px;"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary" id="logScannedFoodBtn" type="button">✅ ${t('addToLog')}</button>
-        <button class="btn btn-soft" id="listenFoodScanBtn" type="button">${t('listenBtn')}</button>
-      </div>
-    `;
-
-    const updateMetrics = () => {
-      const idx = Number($('#scanFoodSelect').value) || 0;
-      const f = DATA.foodsDB[idx];
-      const g = Number($('#scanGrams').value) || 150;
-      const mult = g / 100;
-      $('#scanGramsLbl').textContent = `${g} ${t('gUnit')}`;
-      $('#scanFoodMetrics').innerHTML = `
-        <div class="stat-box"><div class="stat-val">${Math.round(f.cal * mult)}</div><div class="stat-lbl">🔥 ${t('kcalUnit')}</div></div>
-        <div class="stat-box"><div class="stat-val">${+(f.p * mult).toFixed(1)} ${t('gUnit')}</div><div class="stat-lbl">🥩 ${t('protein')}</div></div>
-        <div class="stat-box"><div class="stat-val">${+(f.c * mult).toFixed(1)} ${t('gUnit')}</div><div class="stat-lbl">🌾 ${t('carbs')}</div></div>
-        <div class="stat-box"><div class="stat-val">${+(f.f * mult).toFixed(1)} ${t('gUnit')}</div><div class="stat-lbl">🥑 ${t('fat')}</div></div>
-      `;
-    };
-    updateMetrics();
-    $('#scanFoodSelect').addEventListener('change', updateMetrics);
-    $('#scanGrams').addEventListener('input', updateMetrics);
-    $('#logScannedFoodBtn').addEventListener('click', () => {
-      const idx = Number($('#scanFoodSelect').value) || 0;
-      const f = DATA.foodsDB[idx];
-      const g = Number($('#scanGrams').value) || 150;
-      const mult = g / 100;
-      addMealToLog({ name: `${locFoodName(idx)} (${g} ${t('gUnit')})`, cal: f.cal * mult, p: f.p * mult, c: f.c * mult, f: f.f * mult });
-    });
-    $('#listenFoodScanBtn').addEventListener('click', () => {
-      const idx = Number($('#scanFoodSelect').value) || 0;
-      const f = DATA.foodsDB[idx];
-      const g = Number($('#scanGrams').value) || 150;
-      const mult = g / 100;
-      const name = locFoodName(idx);
-      const txt = isEn()
-        ? `${name}, ${g} grams: ${Math.round(f.cal * mult)} calories, ${+(f.p * mult).toFixed(1)} grams protein, ${+(f.c * mult).toFixed(1)} grams carbs, and ${+(f.f * mult).toFixed(1)} grams fat.`
-        : `${name}، وزن ${g} جرام: يحتوي على ${Math.round(f.cal * mult)} سعرة حرارية، و ${+(f.p * mult).toFixed(1)} جرام بروتين، و ${+(f.c * mult).toFixed(1)} جرام كربوهيدرات، و ${+(f.f * mult).toFixed(1)} جرام دهون.`;
-      listenContent(name, txt);
-    });
-  }
-
-  function renderNotesScanner() {
-    $('#scannerModeBody').innerHTML = `
-      <h3 style="margin:0 0 10px;">📄 ${isEn() ? 'Save & Organize Scanned Products & Notes' : 'حفظ وتنظيم بيانات المنتجات والملصقات والملاحظات'}</h3>
-      <div class="form-grid cols-2" style="margin-bottom:10px;">
-        <div class="field"><label>${isEn() ? 'Product or Note Title' : 'اسم المنتج أو عنوان الملاحظة'}</label><input class="input" id="noteTitle" placeholder="${isEn() ? 'e.g. Greek Yogurt / Health Note' : 'مثلاً: زبادي يوناني / ملاحظة غذائية'}"></div>
-        <div class="field"><label>${isEn() ? 'Category' : 'التصنيف'}</label>
-          <select class="select" id="noteCat">
-            <option>${isEn() ? 'Food Product' : 'منتج غذائي'}</option>
-            <option>${isEn() ? 'Nutrition Label' : 'ملصق سعرات'}</option>
-            <option>${isEn() ? 'Health Note' : 'ملاحظة صحية'}</option>
-            <option>${isEn() ? 'Shopping List' : 'قائمة تسوق'}</option>
-          </select>
-        </div>
-        <div class="field"><label>${isEn() ? 'Calories / 100g (Optional)' : 'السعرات / 100جم (اختياري)'}</label><input class="input" id="noteCal" type="number" placeholder="120"></div>
-        <div class="field"><label>${isEn() ? 'Protein / Sugar (Optional)' : 'السكر أو البروتين (اختياري)'}</label><input class="input" id="noteMeta" placeholder="${isEn() ? 'Protein 10g • Sugar 3g' : 'بروتين 10جم • سكر 3جم'}"></div>
-      </div>
-      <div class="field" style="margin-bottom:10px;">
-        <label>${isEn() ? 'Extracted or Manual Details' : 'النص أو التفاصيل المستخرجة / اليدوية'}</label>
-        <textarea class="textarea" id="noteText" placeholder="${isEn() ? 'Write or edit product label details or notes...' : 'اكتب أو عدّل بيانات العبوة أو الملاحظة لحفظها في أرشيفك المحلي...'}"></textarea>
-      </div>
-      <button class="btn btn-primary btn-sm" id="saveNoteBtn" type="button" style="margin-bottom:16px;">💾 ${isEn() ? 'Save to Local Archive' : 'حفظ في أرشيف المسح الضوئي'}</button>
-
-      <h3 style="margin:0 0 10px;">🗂️ ${isEn() ? `Saved Archive (${state.scannedNotes.length})` : `الأرشيف المحفوظ (${state.scannedNotes.length})`}</h3>
-      <div class="grid-2">
-        ${state.scannedNotes.map((n) => `
-          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;background:var(--surface-2);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-              <strong>${esc(n.title)}</strong>
-              <span class="badge">${esc(n.category)}</span>
-            </div>
-            ${n.calories ? `<div class="badge amber" style="margin-bottom:6px;">🔥 ${n.calories} ${t('kcalUnit')} ${n.meta ? '• ' + esc(n.meta) : ''}</div>` : ''}
-            <p style="margin:4px 0 10px;font-size:0.86rem;color:var(--text-muted);">${esc(n.text)}</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-soft btn-sm" type="button" data-speak-note="${n.id}">${t('listenBtn')}</button>
-              <button class="btn btn-outline btn-sm" type="button" data-copy-note="${n.id}">${t('copyBtn')}</button>
-              <button class="btn btn-danger btn-sm" type="button" data-del-note="${n.id}">${t('deleteBtn')}</button>
-            </div>
+          <div class="chip-row">
+            ${Data.FRIDGE_QUICK_ITEMS.map((item) => {
+              const txt = L(item);
+              const active = fridgeList.includes(txt);
+              return `<button class="chip ${active ? 'active' : ''}" data-ftog="${txt}" type="button">${active ? '✓ ' : '+ '}${txt}</button>`;
+            }).join('')}
           </div>
-        `).join('')}
-      </div>
-    `;
-
-    $('#saveNoteBtn').addEventListener('click', () => {
-      const title = $('#noteTitle').value.trim();
-      if (!title) return toast(isEn() ? 'Enter a title first.' : 'أدخل عنوان المنتج أو الملاحظة');
-      state.scannedNotes.unshift({
-        id: 'n_' + Date.now(),
-        title,
-        category: $('#noteCat').value,
-        calories: Number($('#noteCal').value) || 0,
-        meta: $('#noteMeta').value.trim(),
-        text: $('#noteText').value.trim() || (isEn() ? 'Saved via scanner.' : 'تم الحفظ عبر الماسح الضوئي.'),
-        date: new Date().toISOString().slice(0, 10)
-      });
-      persist(); playChime(700, 0.12);
-      toast(isEn() ? '✅ Saved to local archive!' : '✅ تم حفظ البيانات في الأرشيف المحلي بنجاح');
-      renderNotesScanner();
-    });
-    $$('[data-speak-note]', $('#scannerModeBody')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const n = state.scannedNotes.find((x) => x.id === b.dataset.speakNote);
-        if (n) listenContent(n.title, `${n.title}. ${n.text}`);
-      })
-    );
-    $$('[data-copy-note]', $('#scannerModeBody')).forEach((b) =>
-      b.addEventListener('click', () => {
-        const n = state.scannedNotes.find((x) => x.id === b.dataset.copyNote);
-        if (n && navigator.clipboard) {
-          navigator.clipboard.writeText(`${n.title}\n${n.text}`);
-          toast(isEn() ? '📋 Copied!' : '📋 تم نسخ النص');
-        }
-      })
-    );
-    $$('[data-del-note]', $('#scannerModeBody')).forEach((b) =>
-      b.addEventListener('click', () => {
-        state.scannedNotes = state.scannedNotes.filter((x) => x.id !== b.dataset.delNote);
-        persist(); renderNotesScanner();
-      })
-    );
-  }
-
-  // ==================== 6. FITNESS, HEALTH & SLEEP ====================
-  function renderFitness() {
-    const rawW = DATA.workouts.find((x) => x.id === workTimer.workoutId) || DATA.workouts[0];
-    const w = locWorkout(rawW);
-    const ex = w.exercises[workTimer.stepIdx] || w.exercises[0];
-
-    $('#view-fitness').innerHTML = `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-          <h2 class="card-title" style="margin:0;">${t('fitnessTitle')}</h2>
-          <button class="btn btn-soft btn-sm" id="listenWorkoutBtn" type="button">${t('listenWorkout')}</button>
-        </div>
-        <div class="tabs-row">
-          ${DATA.workouts.map((item) => {
-            const lw = locWorkout(item);
-            return `<button class="tab-btn ${lw.id === w.id ? 'active' : ''}" type="button" data-wid="${lw.id}">${esc(lw.cat)}: ${esc(lw.title)}</button>`;
-          }).join('')}
-        </div>
-
-        <div class="timer-box">
-          <div class="badge green">${esc(w.level)} • ⏱️ ${w.minutes} ${t('minUnit')} • 🔥 ~${w.kcal} ${t('kcalUnit')}</div>
-          <h3 style="margin:10px 0 4px;">${isEn() ? 'Current Exercise' : 'التمرين الحالي'} (${workTimer.stepIdx + 1}/${w.exercises.length}): ${esc(ex.name)}</h3>
-          <div style="font-size:0.86rem;color:var(--text-muted);">${esc(ex.tip)}</div>
-          <div class="timer-clock" id="workClock">${formatMMSS(workTimer.sec)}</div>
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
-            <button class="btn btn-primary btn-sm" id="workToggleBtn" type="button">${workTimer.running ? t('pauseTimer') : (isEn() ? '▶️ Start Workout' : '▶️ ابدأ التمرين')}</button>
-            <button class="btn btn-soft btn-sm" id="workNextBtn" type="button">⏭️ ${isEn() ? 'Next Exercise' : 'التمرين التالي'}</button>
-            <button class="btn btn-outline btn-sm" id="workDoneBtn" type="button">✅ ${isEn() ? `Finish (+${w.minutes}m)` : `إنهاء وتسجيل (+${w.minutes} د)`}</button>
+          <h4 style="margin:12px 0 8px;">🍲 ${isEn() ? 'Instant Recipe Matches' : 'الوصفات المقترحة فوراً من ثلاجتك'} (${matchedRecipes.length}):</h4>
+          <div class="grid-2">
+            ${matchedRecipes.map(({ r, hits }) => `
+              <div class="stat-box" style="gap:6px;">
+                <strong>${L(r.title)}</strong>
+                <div class="muted-sm">🔥 ${r.calories} ${t('kcal')} • ✅ ${isEn() ? 'Matches:' : 'المكونات المتوفرة:'} ${hits.join('، ')}</div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-primary btn-sm" data-openrec="${r.id}" type="button">${isEn() ? 'Open Recipe' : 'عرض الوصفة'}</button>
+                  <button class="btn btn-emerald btn-sm" data-rlog="${r.id}" type="button">➕ ${t('kcal')}</button>
+                </div>
+              </div>
+            `).join('')}
           </div>
         </div>
-
-        <div class="grid-2">
-          ${w.exercises.map((item, idx) => `
-            <div style="padding:11px 13px;border-radius:12px;border:1px solid ${idx === workTimer.stepIdx ? 'var(--primary)' : 'var(--border)'};background:${idx === workTimer.stepIdx ? 'var(--primary-soft)' : 'var(--surface-2)'};">
-              <strong>${idx + 1}. ${esc(item.name)} (${item.sec} ${isEn() ? 'sec' : 'ثانية'})</strong>
-              <div style="font-size:0.82rem;color:var(--text-muted);">${esc(item.tip)}</div>
+      ` : mode === 'food' ? `
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">🍽️ ${isEn() ? 'Meal Calorie & Macro Estimator' : 'تقدير سعرات وماكروز الوجبة وإضافتها لليوم'}</h3>
+          <p class="muted-sm">${isEn() ? 'Select the closest dish after scanning or enter custom values below:' : 'اختر الصنف الأقرب بعد التصوير أو عدّل القيم يدوياً وأضفها مباشرة لسجل اليوم:'}</p>
+          <div class="grid-2" style="margin-bottom:12px;">
+            ${Data.SCANNER_FOOD_PRESETS.map((p) => `
+              <div class="stat-box" style="gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong>${L(p)}</strong>
+                  <span class="verdict-pill ${p.verdict}">${t(p.verdict)}</span>
+                </div>
+                <div class="muted-sm">🔥 ${p.cal} ${t('kcal')} • P ${p.pro}g • C ${p.carb}g • F ${p.fat}g</div>
+                <button class="btn btn-emerald btn-sm" data-logpreset="${p.id}" type="button">➕ ${isEn() ? 'Add to Daily Log' : 'أضف لسجل الأكل اليومي'}</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">📄 ${isEn() ? 'Save Scanned Product Labels & Notes' : 'تنظيم وحفظ بيانات المنتجات والملصقات والملاحظات'}</h3>
+          <form id="scanNoteForm" class="grid-2" style="margin-bottom:14px;">
+            <input class="input" id="noteTitleIn" placeholder="${isEn() ? 'Product or Note Title' : 'اسم المنتج أو عنوان الملاحظة'}" required>
+            <input class="input" id="noteCatIn" placeholder="${isEn() ? 'Category (Food, Care, Note)' : 'التصنيف (منتج غذائي، عناية، ملاحظة)'}" value="${isEn() ? 'Food Product' : 'منتج غذائي'}">
+            <input class="input" id="noteCalIn" type="number" placeholder="${isEn() ? 'Calories (optional)' : 'السعرات الحرارية (اختياري)'}">
+            <input class="input" id="noteProIn" type="number" placeholder="${isEn() ? 'Protein g (optional)' : 'البروتين جم (اختياري)'}">
+            <textarea class="textarea" id="noteTextIn" style="grid-column:1/-1;" placeholder="${isEn() ? 'Extracted label details, ingredients, or personal notes...' : 'البيانات المستخرجة من الملصق أو الملاحظات القابلة للتعديل...'}" required></textarea>
+            <button class="btn btn-primary" type="submit" style="grid-column:1/-1;">💾 ${isEn() ? 'Save Locally (Offline)' : 'حفظ محلياً (أوفلاين)'}</button>
+          </form>
+          ${(state.scannedNotes || []).map((n) => `
+            <div class="stat-box" style="margin-bottom:8px;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong>📄 ${n.title} <span class="tag">${n.category || ''}</span></strong>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-soft btn-sm" data-nlisten="${n.id}" type="button">${Ico.icon('audio', 15)}</button>
+                  <button class="btn btn-danger btn-sm" data-ndel="${n.id}" type="button">✕</button>
+                </div>
+              </div>
+              <div class="muted-sm">${n.text}</div>
+              ${n.calories ? `<div class="muted-sm">🔥 ${n.calories} ${t('kcal')} • P ${n.protein || 0}g • ${n.date || ''}</div>` : ''}
             </div>
           `).join('')}
         </div>
+      `}
+    `;
+
+    el.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => { ui.scannerMode = b.dataset.sm; renderScanner(); }));
+    document.getElementById('startCamBtn').onclick = async () => {
+      try {
+        if (ui.cameraStream) ui.cameraStream.getTracks().forEach((tr) => tr.stop());
+        ui.scannerImageData = null;
+        renderScanner();
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        ui.cameraStream = stream;
+        const vid = document.getElementById('liveCamVideo');
+        const ph = document.getElementById('camPlaceholder');
+        const snap = document.getElementById('snapCamBtn');
+        if (vid) { vid.srcObject = stream; vid.style.display = 'block'; }
+        if (ph) ph.style.display = 'none';
+        if (snap) snap.style.display = 'inline-flex';
+      } catch (_) {
+        showToast(isEn() ? 'Camera permission unavailable — use Upload Image instead.' : 'الكاميرا غير متاحة حالياً — يمكنك رفع صورة من الجهاز مباشرة.');
+      }
+    };
+    const snapBtn = document.getElementById('snapCamBtn');
+    if (snapBtn) snapBtn.onclick = () => {
+      const vid = document.getElementById('liveCamVideo');
+      if (!vid || !vid.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = vid.videoWidth;
+      c.height = vid.videoHeight;
+      c.getContext('2d').drawImage(vid, 0, 0);
+      ui.scannerImageData = c.toDataURL('image/jpeg', 0.85);
+      if (ui.cameraStream) { ui.cameraStream.getTracks().forEach((tr) => tr.stop()); ui.cameraStream = null; }
+      beep(800, 100);
+      renderScanner();
+    };
+    document.getElementById('uploadScanImg').onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { ui.scannerImageData = reader.result; renderScanner(); };
+      reader.readAsDataURL(file);
+    };
+    const enhBtn = document.getElementById('toggleEnhanceBtn');
+    if (enhBtn) enhBtn.onclick = () => { ui.scannerEnhanced = !ui.scannerEnhanced; renderScanner(); };
+    const clrBtn = document.getElementById('clearScanImgBtn');
+    if (clrBtn) clrBtn.onclick = () => { ui.scannerImageData = null; ui.scannerEnhanced = false; renderScanner(); };
+
+    // Fridge events
+    const addFridgeBtn = document.getElementById('addFridgeBtn');
+    if (addFridgeBtn) addFridgeBtn.onclick = () => {
+      const val = document.getElementById('addFridgeIn').value.trim();
+      if (val && !state.fridgeItems.includes(val)) { state.fridgeItems.push(val); saveState(); renderScanner(); }
+    };
+    el.querySelectorAll('[data-ftog]').forEach((b) => (b.onclick = () => {
+      const txt = b.dataset.ftog;
+      const idx = state.fridgeItems.indexOf(txt);
+      if (idx >= 0) state.fridgeItems.splice(idx, 1); else state.fridgeItems.push(txt);
+      saveState();
+      renderScanner();
+    }));
+    el.querySelectorAll('[data-openrec]').forEach((b) => (b.onclick = () => {
+      ui.openRecipes.add(b.dataset.openrec);
+      ui.recipeCuisine = 'all';
+      ui.recipeMeal = 'all';
+      ui.recipePop = 'all';
+      ui.recipeSearch = '';
+      navigate('recipes');
+    }));
+    el.querySelectorAll('[data-rlog]').forEach((b) => (b.onclick = () => {
+      const r = RECIPES.find((x) => x.id === b.dataset.rlog);
+      if (r) addMealToLog(L(r.title), r.calories, r.protein, r.carbs, r.fat);
+    }));
+
+    // Food preset events
+    el.querySelectorAll('[data-logpreset]').forEach((b) => (b.onclick = () => {
+      const p = Data.SCANNER_FOOD_PRESETS.find((x) => x.id === b.dataset.logpreset);
+      if (p) addMealToLog(L(p), p.cal, p.pro, p.carb, p.fat);
+    }));
+
+    // Notes events
+    const noteForm = document.getElementById('scanNoteForm');
+    if (noteForm) noteForm.onsubmit = (e) => {
+      e.preventDefault();
+      state.scannedNotes.unshift({
+        id: 'n_' + Date.now(),
+        title: document.getElementById('noteTitleIn').value.trim(),
+        category: document.getElementById('noteCatIn').value.trim(),
+        calories: Number(document.getElementById('noteCalIn').value) || 0,
+        protein: Number(document.getElementById('noteProIn').value) || 0,
+        text: document.getElementById('noteTextIn').value.trim(),
+        date: new Date().toISOString().slice(0, 10)
+      });
+      saveState();
+      showToast(isEn() ? 'Saved offline!' : 'تم الحفظ محلياً بنجاح!');
+      renderScanner();
+    };
+    el.querySelectorAll('[data-ndel]').forEach((b) => (b.onclick = () => {
+      state.scannedNotes = state.scannedNotes.filter((n) => n.id !== b.dataset.ndel);
+      saveState();
+      renderScanner();
+    }));
+    el.querySelectorAll('[data-nlisten]').forEach((b) => (b.onclick = () => {
+      const n = state.scannedNotes.find((x) => x.id === b.dataset.nlisten);
+      if (n) speakText(n.title, `${n.title}. ${n.text}`);
+    }));
+  }
+
+  // ==================== 6. ADVANCED 4-MODE CALCULATOR ====================
+  function renderCalculator() {
+    const el = document.getElementById('view-calculator');
+    const p = state.profile;
+    const bmr = p.gender === 'female'
+      ? Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age - 161)
+      : Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age + 5);
+    const tdee = Math.round(bmr * (Number(p.activity) || 1.55));
+    const targetCal = p.goal === 'lose' ? Math.max(1200, tdee - 400) : p.goal === 'gain' ? tdee + 350 : tdee;
+    const proteinG = Math.round(p.weight * (p.goal === 'gain' ? 2.0 : 1.7));
+    const fatG = Math.round((targetCal * 0.25) / 9);
+    const carbsG = Math.max(50, Math.round((targetCal - proteinG * 4 - fatG * 9) / 4));
+    const fiberG = Math.round((targetCal / 1000) * 14);
+    const bmi = Number((p.weight / Math.pow(p.height / 100, 2)).toFixed(1));
+    const waterL = Number((p.weight * 0.035).toFixed(1));
+    const waterCups = Math.max(6, Math.round(waterL * 4));
+    const bmiStatus = bmi < 18.5
+      ? (isEn() ? 'Underweight' : 'نحافة')
+      : bmi < 25 ? (isEn() ? 'Healthy Weight' : 'وزن مثالي وصحي')
+      : bmi < 30 ? (isEn() ? 'Overweight' : 'زيادة وزن بسيطة')
+      : (isEn() ? 'Obese — Healthy Deficit Advised' : 'سمنة — يُنصح بنظام متدرج');
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('calculator', 'amber', 'sm')} ${isEn() ? 'Advanced 4-Mode Calculator' : 'الحاسبة المتطورة (4 أوضاع ذكية)'}</h2>
+        </div>
+        <div class="chip-row" style="margin-bottom:0;">
+          <button class="chip ${ui.calcMode === 'macros' ? 'active' : ''}" data-cm="macros" type="button">🔥 ${isEn() ? 'Calories & Macros' : 'السعرات والماكروز'}</button>
+          <button class="chip ${ui.calcMode === 'bmi' ? 'active' : ''}" data-cm="bmi" type="button">⚖️ ${isEn() ? 'BMI, BMR & Water' : 'BMI و BMR والماء'}</button>
+          <button class="chip ${ui.calcMode === 'kitchen' ? 'active' : ''}" data-cm="kitchen" type="button">🥄 ${isEn() ? 'Kitchen & Servings' : 'المطبخ والمقادير'}</button>
+          <button class="chip ${ui.calcMode === 'quick' ? 'active' : ''}" data-cm="quick" type="button">🧮 ${isEn() ? 'Quick Calc' : 'حاسبة سريعة'}</button>
+        </div>
       </div>
 
-      <div class="card">
-        <h2 class="card-title">${t('sleepTitle')}</h2>
-        <div class="form-grid cols-2">
-          <div class="field"><label>${isEn() ? 'Workout Minutes Today' : 'دقائق النشاط الرياضي اليوم'}</label><input class="input" id="logWorkMin" type="number" min="0" value="${state.dailyLog.workoutMinutes || 0}"></div>
-          <div class="field"><label>${isEn() ? 'Daily Steps' : 'عدد الخطوات اليومية'}</label><input class="input" id="logSteps" type="number" min="0" step="500" value="${state.dailyLog.steps || 0}"></div>
-          <div class="field"><label>${isEn() ? 'Sleep Hours Last Night' : 'ساعات النوم الليلة الماضية'}</label><input class="input" id="logSleepH" type="number" min="1" max="15" step="0.5" value="${state.dailyLog.sleepHours || 7.5}"></div>
-          <div class="field"><label>${isEn() ? 'Sleep Quality' : 'جودة النوم والراحة'}</label>
-            <select class="select" id="logSleepQ">
-              ${(isEn() ? ['Excellent', 'Good', 'Interrupted', 'Needs Improvement'] : ['ممتاز ومريح', 'جيد', 'متقطع', 'يحتاج تحسين']).map((q) => `<option ${state.dailyLog.sleepQuality === q ? 'selected' : ''}>${q}</option>`).join('')}
-            </select>
+      ${(ui.calcMode === 'macros' || ui.calcMode === 'bmi') ? `
+        <div class="card">
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div><label class="muted-sm">${isEn() ? 'Gender' : 'النوع'}</label><select class="select" id="cGender"><option value="male" ${p.gender === 'male' ? 'selected' : ''}>${isEn() ? 'Male' : 'ذكر'}</option><option value="female" ${p.gender === 'female' ? 'selected' : ''}>${isEn() ? 'Female' : 'أنثى'}</option></select></div>
+            <div><label class="muted-sm">${isEn() ? 'Age' : 'العمر'}</label><input class="input" id="cAge" type="number" value="${p.age}" min="12" max="95"></div>
+            <div><label class="muted-sm">${isEn() ? 'Weight (kg)' : 'الوزن (كجم)'}</label><input class="input" id="cWeight" type="number" value="${p.weight}" min="30" max="220"></div>
+            <div><label class="muted-sm">${isEn() ? 'Height (cm)' : 'الطول (سم)'}</label><input class="input" id="cHeight" type="number" value="${p.height}" min="120" max="230"></div>
+            <div><label class="muted-sm">${isEn() ? 'Activity' : 'النشاط'}</label><select class="select" id="cAct"><option value="1.2" ${p.activity == 1.2 ? 'selected' : ''}>${isEn() ? 'Sedentary' : 'خامل'}</option><option value="1.375" ${p.activity == 1.375 ? 'selected' : ''}>${isEn() ? 'Light (1-3d)' : 'خفيف'}</option><option value="1.55" ${p.activity == 1.55 ? 'selected' : ''}>${isEn() ? 'Moderate (3-5d)' : 'متوسط'}</option><option value="1.725" ${p.activity == 1.725 ? 'selected' : ''}>${isEn() ? 'Active (6-7d)' : 'نشيط'}</option></select></div>
+            <div><label class="muted-sm">${isEn() ? 'Goal' : 'الهدف'}</label><select class="select" id="cGoal"><option value="lose" ${p.goal === 'lose' ? 'selected' : ''}>${isEn() ? 'Fat Loss' : 'إنقاص الوزن'}</option><option value="maintain" ${p.goal === 'maintain' ? 'selected' : ''}>${isEn() ? 'Maintain' : 'تثبيت الوزن'}</option><option value="gain" ${p.goal === 'gain' ? 'selected' : ''}>${isEn() ? 'Muscle Gain' : 'بناء العضل'}</option></select></div>
+          </div>
+
+          ${ui.calcMode === 'macros' ? `
+            <div class="grid-4" style="margin-bottom:12px;">
+              <div class="stat-box"><span class="val">${targetCal}</span><span class="lbl">🔥 ${t('kcal')}/${isEn() ? 'day' : 'يوم'}</span></div>
+              <div class="stat-box"><span class="val">${proteinG}g</span><span class="lbl">🥩 ${t('protein')}</span></div>
+              <div class="stat-box"><span class="val">${carbsG}g</span><span class="lbl">🌾 ${t('carbs')}</span></div>
+              <div class="stat-box"><span class="val">${fatG}g • ${fiberG}g</span><span class="lbl">🥑 ${t('fat')} • ${t('fiber')}</span></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn btn-primary btn-sm" id="applyTargetsBtn" type="button">✅ ${isEn() ? 'Save as My Daily Goal' : 'اعتماد كهدفي اليومي'}</button>
+              <button class="btn btn-soft btn-sm" id="calcListenBtn" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
+            </div>
+          ` : `
+            <div class="grid-4" style="margin-bottom:12px;">
+              <div class="stat-box"><span class="val">${bmi}</span><span class="lbl">⚖️ BMI (${bmiStatus})</span></div>
+              <div class="stat-box"><span class="val">${bmr}</span><span class="lbl">🔥 BMR (${isEn() ? 'Base' : 'أساسي'})</span></div>
+              <div class="stat-box"><span class="val">${tdee}</span><span class="lbl">⚡ TDEE (${isEn() ? 'Daily' : 'يومي'})</span></div>
+              <div class="stat-box"><span class="val">${waterL}L (${waterCups})</span><span class="lbl">💧 ${isEn() ? 'Daily Water' : 'احتياج الماء'}</span></div>
+            </div>
+            <button class="btn btn-soft btn-sm" id="bmiListenBtn" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
+          `}
+        </div>
+      ` : ui.calcMode === 'kitchen' ? `
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">🥄 ${isEn() ? 'Kitchen Unit Converter' : 'تحويل وحدات المطبخ'}</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <input class="input" id="kVal" type="number" value="1" step="0.5">
+              <select class="select" id="kUnit">
+                <option value="cup_ml">${isEn() ? 'Cups → Milliliters (ml)' : 'كوب → ملليلتر (مل)'}</option>
+                <option value="cup_g">${isEn() ? 'Cups Flour → Grams (g)' : 'كوب دقيق → جرام (جم)'}</option>
+                <option value="tbsp_ml">${isEn() ? 'Tablespoons → Milliliters (ml)' : 'ملعقة كبيرة → ملليلتر'}</option>
+                <option value="oz_g">${isEn() ? 'Ounces → Grams (g)' : 'أونصة → جرام'}</option>
+              </select>
+              <div class="stat-box"><span class="val" id="kRes">240 ml</span><span class="lbl">${isEn() ? 'Converted Value' : 'النتيجة المحوّلة'}</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">👥 ${isEn() ? 'Recipe Servings Scaler' : 'تعديل كميات الوصفة حسب عدد الأفراد'}</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <input class="input" id="sQty" type="number" value="200" placeholder="${isEn() ? 'Original amount' : 'الكمية الأصلية'}">
+              <div style="display:flex;gap:8px;">
+                <input class="input" id="sFrom" type="number" value="2" placeholder="${isEn() ? 'Original servings' : 'أفراد الوصفة'}">
+                <input class="input" id="sTo" type="number" value="5" placeholder="${isEn() ? 'Desired servings' : 'العدد المطلوب'}">
+              </div>
+              <div class="stat-box"><span class="val" id="sRes">500</span><span class="lbl">${isEn() ? 'Adjusted Quantity' : 'الكمية المطلوبة الجديدة'}</span></div>
+            </div>
           </div>
         </div>
-        <button class="btn btn-primary btn-sm" id="saveActivityBtn" type="button" style="margin-top:12px;">${t('saveActivity')}</button>
+      ` : `
+        <div class="card" style="max-width:360px;margin:0 auto;">
+          <input class="input" id="qDisp" value="${ui.quickExpr || '0'}" readonly style="text-align:end;font-size:1.45rem;font-weight:900;margin-bottom:10px;">
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            ${['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+','C','⌫'].map((k) => `<button class="btn ${k === '=' ? 'btn-primary' : k === 'C' ? 'btn-danger' : 'btn-soft'}" data-qk="${k}" type="button">${k}</button>`).join('')}
+          </div>
+        </div>
+      `}
+    `;
+
+    el.querySelectorAll('[data-cm]').forEach((b) => (b.onclick = () => { ui.calcMode = b.dataset.cm; renderCalculator(); }));
+    const syncProfile = () => {
+      state.profile.gender = document.getElementById('cGender').value;
+      state.profile.age = Number(document.getElementById('cAge').value) || 28;
+      state.profile.weight = Number(document.getElementById('cWeight').value) || 75;
+      state.profile.height = Number(document.getElementById('cHeight').value) || 175;
+      state.profile.activity = Number(document.getElementById('cAct').value) || 1.55;
+      state.profile.goal = document.getElementById('cGoal').value;
+      saveState();
+      renderCalculator();
+    };
+    ['cGender', 'cAge', 'cWeight', 'cHeight', 'cAct', 'cGoal'].forEach((id) => {
+      const node = document.getElementById(id);
+      if (node) node.onchange = syncProfile;
+    });
+    const applyBtn = document.getElementById('applyTargetsBtn');
+    if (applyBtn) applyBtn.onclick = () => {
+      state.settings.dailyCalorieTarget = targetCal;
+      state.settings.dailyWaterTarget = waterCups;
+      saveState();
+      showToast(isEn() ? `Daily goal updated to ${targetCal} kcal!` : `تم اعتماد هدفك اليومي: ${targetCal} سعرة و${waterCups} أكواب ماء!`);
+    };
+    const cLis = document.getElementById('calcListenBtn');
+    if (cLis) cLis.onclick = () => speakText(isEn() ? 'Calories & Macros' : 'ملخص السعرات والماكروز', isEn()
+      ? `Your daily target is ${targetCal} calories: ${proteinG} grams protein, ${carbsG} grams carbs, ${fatG} grams fat, and ${fiberG} grams fiber.`
+      : `احتياجك اليومي هو ${targetCal} سعرة حرارية، تشمل ${proteinG} جرام بروتين، و${carbsG} جرام كربوهيدرات، و${fatG} جرام دهون، و${fiberG} جرام ألياف.`);
+    const bLis = document.getElementById('bmiListenBtn');
+    if (bLis) bLis.onclick = () => speakText('BMI & BMR', isEn()
+      ? `Your BMI is ${bmi}, which is ${bmiStatus}. Basal burn is ${bmr} calories, daily burn is ${tdee} calories, and recommended water is ${waterL} liters.`
+      : `مؤشر كتلة الجسم لديك هو ${bmi}، التصنيف ${bmiStatus}. معدل الحرق الأساسي ${bmr} سعرة، والحرق اليومي ${tdee} سعرة، واحتياج الماء ${waterL} لتر يومياً.`);
+
+    // Kitchen converters
+    const updKitchen = () => {
+      const v = Number(document.getElementById('kVal').value) || 0;
+      const u = document.getElementById('kUnit').value;
+      const map = { cup_ml: [240, 'ml'], cup_g: [125, 'g'], tbsp_ml: [15, 'ml'], oz_g: [28.35, 'g'] };
+      const [mul, suf] = map[u];
+      document.getElementById('kRes').textContent = `${Number((v * mul).toFixed(1))} ${suf}`;
+    };
+    const updScale = () => {
+      const q = Number(document.getElementById('sQty').value) || 0;
+      const f = Math.max(1, Number(document.getElementById('sFrom').value) || 1);
+      const t2 = Math.max(1, Number(document.getElementById('sTo').value) || 1);
+      document.getElementById('sRes').textContent = Number(((q / f) * t2).toFixed(1));
+    };
+    if (document.getElementById('kVal')) { document.getElementById('kVal').oninput = updKitchen; document.getElementById('kUnit').onchange = updKitchen; }
+    if (document.getElementById('sQty')) { ['sQty', 'sFrom', 'sTo'].forEach((id) => (document.getElementById(id).oninput = updScale)); }
+
+    // Quick calc
+    el.querySelectorAll('[data-qk]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.qk;
+      if (k === 'C') ui.quickExpr = '';
+      else if (k === '⌫') ui.quickExpr = ui.quickExpr.slice(0, -1);
+      else if (k === '=') {
+        try {
+          if (/^[0-9+\-*/.() ]+$/.test(ui.quickExpr)) {
+            ui.quickExpr = String(Number(Function('"use strict";return (' + ui.quickExpr + ')')().toFixed(4)));
+          }
+        } catch (_) { ui.quickExpr = 'Error'; }
+      } else {
+        if (ui.quickExpr === 'Error') ui.quickExpr = '';
+        ui.quickExpr += k;
+      }
+      const disp = document.getElementById('qDisp');
+      if (disp) disp.value = ui.quickExpr || '0';
+    }));
+  }
+
+  // ==================== 7. FITNESS, HEALTH, ACTIVITY & SLEEP ====================
+  function renderFitness() {
+    const el = document.getElementById('view-fitness');
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('fitness', 'orange', 'sm')} ${isEn() ? 'Home Workouts, Stretching & Sleep' : 'الرياضة والصحة والجسم (تمارين منزلية بدون معدات)'}</h2>
+        </div>
+        <div class="grid-3">
+          <div><label class="muted-sm">🏃‍♂️ ${isEn() ? 'Workout Minutes Today' : 'دقائق الرياضة اليوم'}</label><input class="input" id="fitMinIn" type="number" value="${state.dailyLog.workoutMinutes || 0}"></div>
+          <div><label class="muted-sm">👟 ${isEn() ? 'Daily Steps' : 'الخطوات اليومية'}</label><input class="input" id="fitStepsIn" type="number" value="${state.dailyLog.steps || 0}"></div>
+          <div><label class="muted-sm">🌙 ${isEn() ? 'Sleep Hours' : 'ساعات النوم'}</label><input class="input" id="fitSleepIn" type="number" step="0.5" value="${state.dailyLog.sleepHours || 7.5}"></div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="saveFitBtn" type="button" style="margin-top:10px;">💾 ${isEn() ? 'Save Activity & Sleep' : 'حفظ النشاط والنوم'}</button>
+      </div>
+
+      ${ui.workoutActiveId ? `
+        <div class="timer-box" style="margin-bottom:16px;">
+          <div style="font-weight:800;margin-bottom:4px;">⏱️ ${L(Data.WORKOUTS.find((w) => w.id === ui.workoutActiveId).name)}</div>
+          <div class="timer-digits" id="workoutTimerDisp">${formatSec(ui.workoutTimerSec)}</div>
+          <div style="display:flex;justify-content:center;gap:8px;margin-top:10px;">
+            <button class="btn btn-danger btn-sm" id="stopWorkoutBtn" type="button">⏹️ ${isEn() ? 'Finish & Log' : 'إنهاء وتسجيل'}</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="grid-2">
+        ${Data.WORKOUTS.map((w) => `
+          <article class="card" style="margin:0;">
+            <div class="card-head">
+              <h3 style="margin:0;font-size:1.02rem;font-weight:900;">${L(w.name)}</h3>
+              <span class="tag tag-cal">🔥 ${w.caloriesBurn} ${t('kcal')}</span>
+            </div>
+            <div class="muted-sm" style="margin-bottom:8px;">🎯 ${L(w.level)} • ⏱️ ${Math.round(w.durationSec / 60)} ${t('mins')}</div>
+            <ol class="recipe-list" style="margin-bottom:12px;">
+              ${w.exercises.map((ex) => `<li>${L(ex)}</li>`).join('')}
+            </ol>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn btn-primary btn-sm" data-wstart="${w.id}" type="button">▶️ ${isEn() ? 'Start Timer' : 'ابدأ المؤقت'}</button>
+              <button class="btn btn-soft btn-sm" data-wlisten="${w.id}" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
+            </div>
+          </article>
+        `).join('')}
       </div>
     `;
 
-    $('#listenWorkoutBtn').addEventListener('click', () => {
-      const txt = `${w.title}. ` + w.exercises.map((item, i) => `${i + 1}. ${item.name}, ${item.sec} ${isEn() ? 'seconds' : 'ثانية'}. ${item.tip}`).join(' ');
-      listenContent(w.title, txt);
-    });
-    $$('[data-wid]', $('#view-fitness')).forEach((b) =>
-      b.addEventListener('click', () => {
-        clearInterval(workTimer.interval);
-        const nw = DATA.workouts.find((x) => x.id === b.dataset.wid);
-        workTimer = { workoutId: nw.id, stepIdx: 0, sec: nw.exercises[0].sec, running: false, interval: null };
-        renderFitness();
-      })
-    );
-    $('#workToggleBtn').addEventListener('click', () => {
-      if (workTimer.running) { clearInterval(workTimer.interval); workTimer.running = false; }
-      else {
-        workTimer.running = true; playChime(620, 0.12);
-        workTimer.interval = setInterval(() => {
-          workTimer.sec--;
-          const clk = $('#workClock'); if (clk) clk.textContent = formatMMSS(workTimer.sec);
-          if (workTimer.sec <= 0) {
-            playChime(880, 0.25);
-            if (workTimer.stepIdx + 1 < w.exercises.length) {
-              workTimer.stepIdx++; workTimer.sec = w.exercises[workTimer.stepIdx].sec;
-              if (currentView === 'fitness') renderFitness();
-            } else {
-              clearInterval(workTimer.interval); workTimer.running = false;
-              state.dailyLog.workoutMinutes = (state.dailyLog.workoutMinutes || 0) + w.minutes;
-              persist();
-              toast(isEn() ? `🏆 Great! Logged ${w.minutes} workout minutes.` : `🏆 رائع! أنهيت التمرين وتم تسجيل ${w.minutes} دقيقة نشاط`);
-              if (currentView === 'fitness') renderFitness();
-            }
-          }
-        }, 1000);
-      }
+    document.getElementById('saveFitBtn').onclick = () => {
+      state.dailyLog.workoutMinutes = Number(document.getElementById('fitMinIn').value) || 0;
+      state.dailyLog.steps = Number(document.getElementById('fitStepsIn').value) || 0;
+      state.dailyLog.sleepHours = Number(document.getElementById('fitSleepIn').value) || 7.5;
+      saveState();
+      showToast(isEn() ? 'Activity & sleep saved!' : 'تم حفظ سجل النشاط والنوم بنجاح!');
+    };
+    el.querySelectorAll('[data-wstart]').forEach((b) => (b.onclick = () => {
+      const w = Data.WORKOUTS.find((x) => x.id === b.dataset.wstart);
+      if (!w) return;
+      clearInterval(ui.workoutInterval);
+      ui.workoutActiveId = w.id;
+      ui.workoutTimerSec = w.durationSec;
+      beep(720, 120);
       renderFitness();
-    });
-    $('#workNextBtn').addEventListener('click', () => {
-      clearInterval(workTimer.interval); workTimer.running = false;
-      workTimer.stepIdx = (workTimer.stepIdx + 1) % w.exercises.length;
-      workTimer.sec = w.exercises[workTimer.stepIdx].sec;
-      renderFitness();
-    });
-    $('#workDoneBtn').addEventListener('click', () => {
-      clearInterval(workTimer.interval); workTimer.running = false;
-      state.dailyLog.workoutMinutes = (state.dailyLog.workoutMinutes || 0) + w.minutes;
-      persist(); playChime(880, 0.2);
-      toast(isEn() ? `✅ Logged ${w.minutes} minutes!` : `✅ تم تسجيل ${w.minutes} دقيقة تمرين بنجاح!`);
-      renderFitness();
-    });
-    $('#saveActivityBtn').addEventListener('click', () => {
-      state.dailyLog.workoutMinutes = Number($('#logWorkMin').value) || 0;
-      state.dailyLog.steps = Number($('#logSteps').value) || 0;
-      state.dailyLog.sleepHours = Number($('#logSleepH').value) || 7.5;
-      state.dailyLog.sleepQuality = $('#logSleepQ').value;
-      persist();
-      toast(isEn() ? '💾 Activity & sleep saved!' : '💾 تم حفظ سجل النشاط والنوم بنجاح');
-    });
+      ui.workoutInterval = setInterval(() => {
+        ui.workoutTimerSec--;
+        const d = document.getElementById('workoutTimerDisp');
+        if (d) d.textContent = formatSec(Math.max(0, ui.workoutTimerSec));
+        if (ui.workoutTimerSec <= 0) finishWorkout(w);
+      }, 1000);
+    }));
+    const stopW = document.getElementById('stopWorkoutBtn');
+    if (stopW) stopW.onclick = () => {
+      const w = Data.WORKOUTS.find((x) => x.id === ui.workoutActiveId);
+      finishWorkout(w);
+    };
+    el.querySelectorAll('[data-wlisten]').forEach((b) => (b.onclick = () => {
+      const w = Data.WORKOUTS.find((x) => x.id === b.dataset.wlisten);
+      if (!w) return;
+      speakText(L(w.name), `${L(w.name)}. ${w.exercises.map((e) => L(e)).join('. ')}`);
+    }));
   }
 
-  // ==================== 7-9. SKINCARE, BODYCARE, BODY HYGIENE ====================
-  function renderCare(key, title, subtitle) {
-    const data = DATA.careRoutines[key];
-    const target = $(`#view-${key}`);
-    const mItems = data.morning.map(locCareItem);
-    const eItems = data.evening.map(locCareItem);
-    const skinTypes = locSkinTypes();
+  function finishWorkout(w) {
+    clearInterval(ui.workoutInterval);
+    if (w) {
+      const mins = Math.max(1, Math.round((w.durationSec - Math.max(0, ui.workoutTimerSec)) / 60));
+      state.dailyLog.workoutMinutes = (state.dailyLog.workoutMinutes || 0) + mins;
+      saveState();
+      beep(880, 260);
+      showToast(isEn() ? `Great job! +${mins} min logged!` : `أحسنت! تمت إضافة ${mins} دقيقة لسجل الرياضة!`);
+    }
+    ui.workoutActiveId = null;
+    if (currentView === 'fitness') renderFitness();
+  }
 
-    target.innerHTML = `
+  // ==================== 8. SKINCARE, BODY CARE, HYGIENE & DENTAL ====================
+  function renderSkincare() {
+    const el = document.getElementById('view-skincare');
+    const st = state.profile.skinType || 'combination';
+    const routine = Data.SKINCARE_ROUTINES[st] || Data.SKINCARE_ROUTINES.combination;
+    const allSteps = [...routine.am, ...routine.pm];
+    const doneCount = allSteps.filter((x) => state.checklists[x.id]).length;
+
+    el.innerHTML = `
       <div class="card">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-          <h2 class="card-title" style="margin:0;">${title}</h2>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-soft btn-sm" id="listenCareAllBtn" type="button">${t('listenRoutine')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="skincare">🌿 ${t('quickSkin')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="bodycare">🧴 ${t('quickBody')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="hygiene">🚿 ${t('quickHygiene')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="dental">🦷 ${t('quickDental')}</button>
-          </div>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge('skincare', 'emerald', 'sm')} ${isEn() ? 'Skincare Routines (AM & PM)' : 'العناية بالبشرة (روتين صباحي ومسائي)'}</h2>
+          <span class="tag tag-pro">${doneCount} / ${allSteps.length}</span>
         </div>
-        <p class="card-sub">${subtitle}</p>
-        ${key === 'skincare' ? `
-          <div class="field" style="margin-bottom:8px;">
-            <label>${t('skinTypeLabel')}</label>
-            <select class="select" id="skinTypeSel">
-              ${Object.entries(skinTypes).map(([k, label]) => `<option value="${k}" ${state.profile.skinType === k ? 'selected' : ''}>${esc(label)}</option>`).join('')}
-            </select>
-          </div>
-        ` : ''}
+        <div class="chip-row">
+          ${Object.keys(Data.SKINCARE_ROUTINES).map((k) => `<button class="chip ${st === k ? 'active' : ''}" data-skin="${k}" type="button">${L(Data.SKINCARE_ROUTINES[k].label)}</button>`).join('')}
+        </div>
+        <button class="btn btn-soft btn-sm" id="skinListenBtn" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h3 class="card-title">${t('morningRoutine')}</h3>
-          ${mItems.map(renderCheckItem).join('')}
+          <h3 class="card-title" style="margin-bottom:10px;">☀️ ${isEn() ? 'Morning Routine' : 'الروتين الصباحي'}</h3>
+          ${routine.am.map((item) => renderCheckRow(item)).join('')}
         </div>
         <div class="card">
-          <h3 class="card-title">${t('eveningRoutine')}</h3>
-          ${eItems.map(renderCheckItem).join('')}
+          <h3 class="card-title" style="margin-bottom:10px;">🌙 ${isEn() ? 'Evening Routine' : 'الروتين المسائي'}</h3>
+          ${routine.pm.map((item) => renderCheckRow(item)).join('')}
         </div>
       </div>
     `;
 
-    bindChecklist(target, () => renderCare(key, title, subtitle));
-    $('#listenCareAllBtn', target).addEventListener('click', () => {
-      const txt = `${title}. ${t('morningRoutine')}: ` + mItems.map((i) => `${i.title}. ${i.desc}`).join(' ')
-        + ` ${t('eveningRoutine')}: ` + eItems.map((i) => `${i.title}. ${i.desc}`).join(' ');
-      listenContent(title, txt);
-    });
-    if (key === 'skincare') {
-      $('#skinTypeSel').addEventListener('change', (e) => {
-        state.profile.skinType = e.target.value; persist();
-        toast(isEn() ? '✅ Skin type updated.' : '✅ تم تحديث نوع البشرة');
-      });
-    }
+    el.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { state.profile.skinType = b.dataset.skin; saveState(); renderSkincare(); }));
+    bindChecklistEvents(el, renderSkincare);
+    document.getElementById('skinListenBtn').onclick = () => {
+      const txt = isEn()
+        ? `Skincare routine for ${L(routine.label)}. Morning: ${routine.am.map((x) => x.en).join('. ')}. Evening: ${routine.pm.map((x) => x.en).join('. ')}.`
+        : `روتين العناية بـ${L(routine.label)}. صباحاً: ${routine.am.map((x) => x.ar).join('. ')}. مساءً: ${routine.pm.map((x) => x.ar).join('. ')}.`;
+      speakText(L(routine.label), txt);
+    };
   }
 
-  function renderCheckItem(item) {
-    const done = !!state.checklists[item.id];
+  function renderCheckRow(item) {
+    const checked = !!state.checklists[item.id];
     return `
-      <label class="check-item ${done ? 'done' : ''}">
-        <input type="checkbox" data-chk="${item.id}" ${done ? 'checked' : ''}>
-        <div>
-          <div class="check-title">${esc(item.title)}</div>
-          <div class="check-desc">${esc(item.desc)}</div>
-        </div>
+      <label class="check-item ${checked ? 'done' : ''}">
+        <input type="checkbox" class="chk-lg" data-chk="${item.id}" ${checked ? 'checked' : ''}>
+        <span>${L(item)}</span>
       </label>
     `;
   }
 
-  function bindChecklist(root, rerender) {
-    $$('[data-chk]', root).forEach((chk) =>
-      chk.addEventListener('change', () => {
-        state.checklists[chk.dataset.chk] = chk.checked;
-        persist();
-        if (chk.checked) playChime(740, 0.1);
-        rerender();
-      })
-    );
+  function bindChecklistEvents(root, rerender) {
+    root.querySelectorAll('[data-chk]').forEach((inp) => (inp.onchange = () => {
+      state.checklists[inp.dataset.chk] = inp.checked;
+      saveState();
+      if (inp.checked) beep(760, 80);
+      rerender();
+    }));
   }
 
-  // ==================== 10. DENTAL CARE + 2-MINUTE BRUSHING TIMER ====================
-  function renderDental() {
-    const mItems = DATA.careRoutines.dental.morning.map(locCareItem);
-    const eItems = DATA.careRoutines.dental.evening.map(locCareItem);
-    const getQuad = (sec) => {
-      const el = 120 - sec;
-      if (isEn()) return el < 30 ? 'Upper Right Quadrant (30s)' : el < 60 ? 'Upper Left Quadrant (30s)' : el < 90 ? 'Lower Right Quadrant (30s)' : 'Lower Left Quadrant (30s)';
-      return el < 30 ? 'الربع العلوي الأيمن (30 ث)' : el < 60 ? 'الربع العلوي الأيسر (30 ث)' : el < 90 ? 'الربع السفلي الأيمن (30 ث)' : 'الربع السفلي الأيسر (30 ث)';
-    };
-    const target = $('#view-dental');
+  function renderCareChecklist(viewKey, items, icoName, tone, title, sub) {
+    const el = document.getElementById('view-' + viewKey);
+    const done = items.filter((i) => state.checklists[i.id]).length;
+    const am = items.filter((i) => i.period === 'am');
+    const pm = items.filter((i) => i.period === 'pm');
+    const wk = items.filter((i) => i.period === 'weekly');
 
-    target.innerHTML = `
+    el.innerHTML = `
       <div class="card">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-          <h2 class="card-title" style="margin:0;">${t('dentalTitle')}</h2>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-soft btn-sm" id="listenDentalBtn" type="button">${t('listenRoutine')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="skincare">🌿 ${t('quickSkin')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="bodycare">🧴 ${t('quickBody')}</button>
-            <button class="btn btn-outline btn-sm" type="button" data-nav="hygiene">🚿 ${t('quickHygiene')}</button>
-          </div>
+        <div class="card-head">
+          <h2 class="card-title">${Ico.badge(icoName, tone, 'sm')} ${title}</h2>
+          <span class="tag tag-pro">${done} / ${items.length}</span>
         </div>
-        <p class="card-sub">${t('dentalSub')}</p>
-
-        <div class="timer-box">
-          <div class="badge sky">🦷 <span id="brushQuad">${getQuad(brushTimer.sec)}</span></div>
-          <div class="timer-clock" id="brushClock">${formatMMSS(brushTimer.sec)}</div>
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="brushToggleBtn" type="button">${brushTimer.running ? t('pauseTimer') : t('startBrush')}</button>
-            <button class="btn btn-outline btn-sm" id="brushResetBtn" type="button">${t('resetBrush')}</button>
-          </div>
-        </div>
+        <p class="muted-sm" style="margin:0 0 10px;">${sub}</p>
+        <div class="progress-bar" style="margin-bottom:10px;"><div class="progress-fill" style="width:${Math.round((done / items.length) * 100)}%"></div></div>
+        <button class="btn btn-soft btn-sm" id="careListenBtn_${viewKey}" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
       </div>
+      <div class="grid-3">
+        <div class="card"><h3 class="card-title" style="margin-bottom:10px;">☀️ ${isEn() ? 'Morning' : 'صباحاً'}</h3>${am.map(renderCheckRow).join('')}</div>
+        <div class="card"><h3 class="card-title" style="margin-bottom:10px;">🌙 ${isEn() ? 'Evening' : 'مساءً'}</h3>${pm.map(renderCheckRow).join('')}</div>
+        <div class="card"><h3 class="card-title" style="margin-bottom:10px;">📅 ${isEn() ? 'Weekly' : 'أسبوعياً'}</h3>${wk.map(renderCheckRow).join('')}</div>
+      </div>
+    `;
+    bindChecklistEvents(el, () => renderCareChecklist(viewKey, items, icoName, tone, title, sub));
+    document.getElementById('careListenBtn_' + viewKey).onclick = () => {
+      speakText(title, items.map((x) => L(x)).join('. '));
+    };
+  }
 
+  function renderDental() {
+    const el = document.getElementById('view-dental');
+    const items = Data.DENTAL_ITEMS;
+    const done = items.filter((i) => state.checklists[i.id]).length;
+    const quad = ui.dentalSec > 90 ? (isEn() ? '1/4 Upper Right' : 'الربع 1: الفك العلوي يمين')
+      : ui.dentalSec > 60 ? (isEn() ? '2/4 Upper Left' : 'الربع 2: الفك العلوي يسار')
+      : ui.dentalSec > 30 ? (isEn() ? '3/4 Lower Left' : 'الربع 3: الفك السفلي يسار')
+      : (isEn() ? '4/4 Lower Right' : 'الربع 4: الفك السفلي يمين');
+
+    el.innerHTML = `
       <div class="grid-2">
-        <div class="card"><h3 class="card-title">${t('morningRoutine')}</h3>${mItems.map(renderCheckItem).join('')}</div>
-        <div class="card"><h3 class="card-title">${t('eveningRoutine')}</h3>${eItems.map(renderCheckItem).join('')}</div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">${Ico.badge('dental', 'teal', 'sm')} ${isEn() ? 'Smart 2-Minute Brushing Timer' : 'مؤقت تفريش الأسنان الذكي (دقيقتان)'}</h2>
+          </div>
+          <div class="timer-box">
+            <div class="timer-digits" id="dentalDigits">${formatSec(ui.dentalSec)}</div>
+            <div class="muted-sm" id="dentalQuad" style="font-weight:800;margin:6px 0 12px;">🦷 ${quad}</div>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="dentalStartBtn" type="button">▶️ ${isEn() ? 'Start' : 'ابدأ التفريش'}</button>
+              <button class="btn btn-soft btn-sm" id="dentalResetBtn" type="button">↺ ${isEn() ? 'Reset' : 'إعادة'}</button>
+              <button class="btn btn-outline btn-sm" id="dentalListenBtn" type="button">${Ico.icon('audio', 16)} ${t('listen')}</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">🦷 ${isEn() ? 'Daily Oral Care Routine' : 'روتين نظافة الأسنان والفم'}</h3>
+            <span class="tag tag-pro">${done} / ${items.length}</span>
+          </div>
+          ${items.map(renderCheckRow).join('')}
+        </div>
       </div>
     `;
 
-    bindChecklist(target, renderDental);
-    $('#listenDentalBtn').addEventListener('click', () => {
-      const txt = `${t('dentalTitle')}. ${t('morningRoutine')}: ` + mItems.map((i) => `${i.title}. ${i.desc}`).join(' ')
-        + ` ${t('eveningRoutine')}: ` + eItems.map((i) => `${i.title}. ${i.desc}`).join(' ');
-      listenContent(t('dentalTitle'), txt);
-    });
-    $('#brushToggleBtn').addEventListener('click', () => {
-      if (brushTimer.running) { clearInterval(brushTimer.interval); brushTimer.running = false; }
-      else {
-        if (brushTimer.sec <= 0) brushTimer.sec = 120;
-        brushTimer.running = true; playChime(660, 0.12);
-        brushTimer.interval = setInterval(() => {
-          brushTimer.sec--;
-          if ([90, 60, 30].includes(brushTimer.sec)) playChime(780, 0.18);
-          const clk = $('#brushClock'); if (clk) clk.textContent = formatMMSS(brushTimer.sec);
-          const qEl = $('#brushQuad'); if (qEl) qEl.textContent = getQuad(brushTimer.sec);
-          if (brushTimer.sec <= 0) {
-            clearInterval(brushTimer.interval); brushTimer.running = false; playChime(920, 0.35);
-            toast(isEn() ? '✨ Great! 2 minutes of brushing completed.' : '✨ ممتاز! أتممت دقيقتي تفريش الأسنان بنجاح');
-            if (currentView === 'dental') renderDental();
-          }
-        }, 1000);
-      }
+    bindChecklistEvents(el, renderDental);
+    document.getElementById('dentalStartBtn').onclick = () => {
+      if (ui.dentalInterval) { clearInterval(ui.dentalInterval); ui.dentalInterval = null; return; }
+      beep(700, 100);
+      ui.dentalInterval = setInterval(() => {
+        ui.dentalSec--;
+        if (ui.dentalSec === 90 || ui.dentalSec === 60 || ui.dentalSec === 30) beep(840, 140);
+        const dig = document.getElementById('dentalDigits');
+        if (dig) dig.textContent = formatSec(Math.max(0, ui.dentalSec));
+        if (ui.dentalSec <= 0) {
+          clearInterval(ui.dentalInterval);
+          ui.dentalInterval = null;
+          ui.dentalSec = 120;
+          beep(920, 320);
+          showToast(isEn() ? '2 minutes complete! Great smile 🦷✨' : 'اكتملت الدقيقتان! ابتسامة صحية رائعة 🦷✨');
+          if (currentView === 'dental') renderDental();
+        }
+      }, 1000);
+    };
+    document.getElementById('dentalResetBtn').onclick = () => {
+      clearInterval(ui.dentalInterval);
+      ui.dentalInterval = null;
+      ui.dentalSec = 120;
       renderDental();
-    });
-    $('#brushResetBtn').addEventListener('click', () => {
-      clearInterval(brushTimer.interval); brushTimer.running = false; brushTimer.sec = 120; renderDental();
-    });
+    };
+    document.getElementById('dentalListenBtn').onclick = () => {
+      speakText(isEn() ? 'Dental Care Routine' : 'روتين نظافة الأسنان', items.map((x) => L(x)).join('. '));
+    };
   }
 
-  // ==================== Global Events & Init ====================
-  function wireGlobalEvents() {
+  // ==================== GLOBAL EVENTS & BOOTSTRAP ====================
+  function bindGlobalEvents() {
+    // Navigation delegation
     document.addEventListener('click', (e) => {
       const navEl = e.target.closest('[data-nav]');
-      if (navEl) { e.preventDefault(); navigate(navEl.getAttribute('data-nav')); return; }
-
-      const ddTrigger = e.target.closest('.dropdown > .dropdown-trigger');
-      if (ddTrigger) {
-        const dd = ddTrigger.parentElement;
-        const willOpen = !dd.classList.contains('open');
+      if (navEl) {
+        navigate(navEl.getAttribute('data-nav'));
+        return;
+      }
+      const dropTrigger = e.target.closest('.dropdown > .dropdown-trigger');
+      if (dropTrigger) {
+        const drop = dropTrigger.parentElement;
+        const wasOpen = drop.classList.contains('open');
         closeAllDropdowns();
-        if (willOpen) { dd.classList.add('open'); ddTrigger.setAttribute('aria-expanded', 'true'); }
+        if (!wasOpen) {
+          drop.classList.add('open');
+          dropTrigger.setAttribute('aria-expanded', 'true');
+        }
         return;
       }
       if (!e.target.closest('.dropdown')) closeAllDropdowns();
     });
 
-    $$('.acc-trigger').forEach((btn) => btn.addEventListener('click', () => btn.parentElement.classList.toggle('open')));
-
-    $('#quickLangBtn').addEventListener('click', () => setLanguage(isEn() ? 'ar' : 'en'));
-    $('#setLangSelect').addEventListener('change', (e) => setLanguage(e.target.value));
-    $('#quickThemeBtn').addEventListener('click', toggleTheme);
-    $('#openSettingsBtn').addEventListener('click', openSettings);
-    $('#closeSettingsBtn').addEventListener('click', closeSettings);
-    $('#settingsModal').addEventListener('click', (e) => { if (e.target === $('#settingsModal')) closeSettings(); });
-
-    $('#openDrawerBtn').addEventListener('click', openDrawer);
-    $('#closeDrawerBtn').addEventListener('click', closeDrawer);
-    $('#drawerBackdrop').addEventListener('click', closeDrawer);
-    $('#drawerSettingsBtn').addEventListener('click', () => { closeDrawer(); openSettings(); });
-
-    // Audio player bar controls
-    AUDIO.setListener(updateAudioBar);
-    $('#audioPauseBtn').addEventListener('click', () => AUDIO.togglePause());
-    $('#audioStopBtn').addEventListener('click', () => AUDIO.stop());
-    $('#audioSpeedBtn').addEventListener('click', () => {
-      const speeds = [0.8, 1.0, 1.2, 1.4];
-      const curr = Number(state.settings.speechRate || 1.0);
-      const next = speeds[(speeds.indexOf(curr) + 1) % speeds.length] || 1.0;
-      state.settings.speechRate = next;
-      applySettings(); persist(); AUDIO.setSpeed(next);
+    // Accordion drawer groups
+    document.querySelectorAll('.acc-trigger').forEach((btn) => {
+      btn.onclick = () => btn.parentElement.classList.toggle('open');
     });
+
+    // Drawer open/close
+    document.getElementById('openDrawerBtn').onclick = openDrawer;
+    document.getElementById('closeDrawerBtn').onclick = closeDrawer;
+    document.getElementById('drawerBackdrop').onclick = closeDrawer;
+
+    // Settings Modal
+    const modal = document.getElementById('settingsModal');
+    const openSettings = () => { closeDrawer(); modal.classList.add('open'); };
+    const closeSettings = () => modal.classList.remove('open');
+    document.getElementById('openSettingsBtn').onclick = openSettings;
+    document.getElementById('drawerSettingsBtn').onclick = openSettings;
+    document.getElementById('closeSettingsBtn').onclick = closeSettings;
+    modal.onclick = (e) => { if (e.target === modal) closeSettings(); };
+
+    // Quick Lang & Theme
+    document.getElementById('quickLangBtn').onclick = () => {
+      state.settings.language = state.settings.language === 'en' ? 'ar' : 'en';
+      saveState();
+      applySettingsToDOM();
+      renderCurrentView();
+    };
+    const toggleTheme = () => {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applySettingsToDOM();
+    };
+    document.getElementById('quickThemeBtn').onclick = toggleTheme;
+    document.getElementById('setThemeBtn').onclick = toggleTheme;
 
     // Settings controls
-    $('#setThemeBtn').addEventListener('click', toggleTheme);
-    $('#setFontSize').addEventListener('change', (e) => { state.settings.fontSize = e.target.value; applySettings(); persist(); });
-    $('#setHighContrast').addEventListener('change', (e) => { state.settings.highContrast = e.target.checked; applySettings(); persist(); });
-    $('#setSoundEnabled').addEventListener('change', (e) => { state.settings.soundEnabled = e.target.checked; persist(); if (e.target.checked) playChime(660, 0.14); });
-    $('#setSpeechLang').addEventListener('change', (e) => { state.settings.speechLang = e.target.value; persist(); });
-    $('#setSpeechRate').addEventListener('input', (e) => { state.settings.speechRate = Number(e.target.value); applySettings(); persist(); AUDIO.setSpeed(state.settings.speechRate); });
-    $('#setWaterReminders').addEventListener('change', (e) => { state.settings.waterReminders = e.target.checked; persist(); });
+    document.getElementById('setLangSelect').onchange = (e) => { state.settings.language = e.target.value; saveState(); applySettingsToDOM(); renderCurrentView(); };
+    document.getElementById('setFontSize').onchange = (e) => { state.settings.fontSize = e.target.value; saveState(); applySettingsToDOM(); };
+    document.getElementById('setHighContrast').onchange = (e) => { state.settings.highContrast = e.target.checked; saveState(); applySettingsToDOM(); };
+    document.getElementById('setSoundEnabled').onchange = (e) => { state.settings.soundEnabled = e.target.checked; saveState(); };
+    document.getElementById('setSpeechLang').onchange = (e) => { state.settings.speechLang = e.target.value; saveState(); };
+    document.getElementById('setSpeechRate').oninput = (e) => {
+      state.settings.speechRate = Number(e.target.value);
+      document.getElementById('speechRateVal').textContent = state.settings.speechRate.toFixed(1);
+      Audio.setSpeed(state.settings.speechRate);
+      saveState();
+    };
+    document.getElementById('setWaterReminders').onchange = (e) => { state.settings.waterReminders = e.target.checked; saveState(); };
 
-    $('#exportBackupBtn').addEventListener('click', () => {
+    // Backup / Restore / Reset
+    document.getElementById('exportBackupBtn').onclick = () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `tawazon-life-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-      URL.revokeObjectURL(url);
-      toast(isEn() ? '⬇️ Backup downloaded!' : '⬇️ تم تنزيل النسخة الاحتياطية بنجاح');
-    });
-    $('#importBackupInput').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
+      a.href = URL.createObjectURL(blob);
+      a.download = `tawazon-life-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast(isEn() ? 'Backup exported!' : 'تم تصدير النسخة الاحتياطية بنجاح!');
+    };
+    document.getElementById('importBackupInput').onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
         try {
-          const parsed = JSON.parse(reader.result);
-          if (!parsed || !parsed.settings) throw new Error('Invalid');
-          state = parsed; await STORAGE.save(state); applySettings(); renderView(currentView);
-          toast(isEn() ? '✅ Backup imported!' : '✅ تم استيراد النسخة الاحتياطية بنجاح!');
-        } catch (_) { toast(isEn() ? '❌ Invalid backup file.' : '❌ ملف النسخة الاحتياطية غير صالح'); }
+          const parsed = JSON.parse(r.result);
+          state = Object.assign(Store.getDefaultState(), parsed);
+          saveState();
+          applySettingsToDOM();
+          renderCurrentView();
+          showToast(isEn() ? 'Backup restored!' : 'تم استيراد النسخة الاحتياطية بنجاح!');
+        } catch (_) {
+          showToast(isEn() ? 'Invalid backup file.' : 'ملف النسخة غير صالح.');
+        }
       };
-      reader.readAsText(file);
-    });
-    $('#resetDataBtn').addEventListener('click', async () => {
-      if (!confirm(isEn() ? 'Reset all local data to defaults?' : 'هل تريد إعادة ضبط جميع بياناتك المحلية إلى الوضع الافتراضي؟')) return;
-      state = await STORAGE.reset(); applySettings(); renderView(currentView);
-      toast(isEn() ? '🗑️ Data reset.' : '🗑️ تمت إعادة ضبط البيانات');
-    });
+      r.readAsText(f);
+    };
+    document.getElementById('resetDataBtn').onclick = async () => {
+      if (!confirm(isEn() ? 'Reset all local data?' : 'هل تريد إعادة ضبط جميع البيانات المحلية؟')) return;
+      state = await Store.reset();
+      applySettingsToDOM();
+      renderCurrentView();
+      showToast(isEn() ? 'Data reset.' : 'تمت إعادة ضبط البيانات.');
+    };
 
-    window.addEventListener('online', updateNetworkBadge);
-    window.addEventListener('offline', updateNetworkBadge);
-    window.addEventListener('hashchange', () => {
-      const hashView = window.location.hash.replace('#', '');
-      if (VALID_VIEWS.includes(hashView) && hashView !== currentView) navigate(hashView, false);
+    // Audio player bar controls
+    Audio.setListener((st) => {
+      const bar = document.getElementById('audioPlayerBar');
+      bar.classList.toggle('active', st.isPlaying);
+      document.getElementById('audioBarTitle').textContent = st.title || '';
+      document.getElementById('audioBarMeta').textContent = `${st.lang.toUpperCase()} • ${Number(st.rate).toFixed(1)}x`;
+      document.getElementById('audioSpeedBtn').textContent = `${Number(st.rate).toFixed(1)}x`;
+      document.getElementById('audioPauseBtn').textContent = st.isPaused ? '▶️' : '⏸️';
     });
+    document.getElementById('audioPauseBtn').onclick = () => Audio.togglePause();
+    document.getElementById('audioStopBtn').onclick = () => Audio.stop();
+    document.getElementById('audioSpeedBtn').onclick = () => {
+      const speeds = [0.8, 1.0, 1.2, 1.4];
+      const cur = Audio.getState().rate;
+      const next = speeds[(speeds.findIndex((s) => Math.abs(s - cur) < 0.05) + 1) % speeds.length];
+      state.settings.speechRate = next;
+      Audio.setSpeed(next);
+      saveState();
+      applySettingsToDOM();
+    };
+
+    // Network online/offline indicator
+    const updateNet = () => {
+      const el = document.getElementById('netStatus');
+      if (!el) return;
+      const on = navigator.onLine;
+      el.classList.toggle('offline', !on);
+      const sp = el.querySelector('span');
+      if (sp) sp.textContent = on ? t('online') : t('offline');
+    };
+    window.addEventListener('online', updateNet);
+    window.addEventListener('offline', updateNet);
+    updateNet();
   }
 
   async function init() {
-    state = await STORAGE.load();
-    applySettings();
-    wireGlobalEvents();
-    const startHash = window.location.hash.replace('#', '');
-    navigate(VALID_VIEWS.includes(startHash) ? startHash : 'home', false);
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    state = Store.loadSync ? Store.loadSync() : Store.getDefaultState();
+    hydrateStaticIcons();
+    applySettingsToDOM();
+    bindGlobalEvents();
+
+    const hash = (window.location.hash || '').replace('#', '');
+    navigate(hash || 'home');
+
+    // Hydrate IndexedDB asynchronously if newer data exists
+    Store.load().then((idbState) => {
+      if (idbState) {
+        state = idbState;
+        applySettingsToDOM();
+        renderCurrentView();
+      }
+    }).catch(() => {});
+
+    if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   }
