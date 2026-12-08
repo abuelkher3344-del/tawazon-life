@@ -9,6 +9,8 @@
 
   const DEFAULT_STATE = {
     settings: {
+      language: 'ar',
+      speechLang: 'auto',
       theme: 'light',
       fontSize: 'normal',
       highContrast: false,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tawazon-life-v1.0.0';
+const CACHE_NAME = 'tawazon-life-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const CORE_ASSETS = [
   './privacy.html',
   './assets/css/styles.css',
   './assets/js/data.js',
+  './assets/js/i18n.js',
+  './assets/js/audio.js',
   './assets/js/storage.js',
   './assets/js/app.js',
   './assets/icons/logo.svg',
