@@ -1,0 +1,60 @@
+{
+  "name": "توازن الحياة بين الأكل الصحي والرياضة — Tawazon Life",
+  "short_name": "توازن الحياة",
+  "description": "المنصة المتكاملة فائقة السرعة للأكل الصحي، الطبخ والوصفات، حاسبة السعرات والماكروز، الكاميرا والماسح الضوئي، الرياضة المنزلية، والعناية اليومية بالبشرة والجسم والأسنان — تعمل أونلاين وأوفلاين 100%.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f8f6",
+  "theme_color": "#0f766e",
+  "categories": ["health", "fitness", "food", "lifestyle"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الكاميرا والماسح الضوئي",
+      "short_name": "الماسح",
+      "url": "./index.html#scanner",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "حاسبة السعرات والماكروز",
+      "short_name": "الحاسبة",
+      "url": "./index.html#calculator",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "الطبخ والوصفات الصحية",
+      "short_name": "الوصفات",
+      "url": "./index.html#recipes",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "الرياضة والتمارين المنزلية",
+      "short_name": "الرياضة",
+      "url": "./index.html#fitness",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

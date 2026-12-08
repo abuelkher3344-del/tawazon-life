@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>توازن الحياة بين الأكل الصحي والرياضة — Tawazon Life</title>
+  <meta name="description" content="المنصة المتكاملة فائقة السرعة للأكل الصحي، الطبخ والوصفات، حاسبة السعرات والماكروز، الكاميرا والماسح الضوئي الشامل، الرياضة المنزلية، والعناية بالبشرة والجسم ونظافة الجسم والأسنان — تعمل أونلاين وأوفلاين 100%.">
+  <meta name="author" content="محمود أبو الخير — أبو الخير للتقنية — Abuelkher Tech">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <!-- ==================== Header & Comprehensive Dropdown Menus ==================== -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand" data-nav="home" role="button" tabindex="0" aria-label="الرئيسية — توازن الحياة">
+        <img src="assets/icons/logo.svg" alt="شعار توازن الحياة — Tawazon Life" width="42" height="42">
+        <div class="brand-titles">
+          <div class="brand-ar">توازن الحياة</div>
+          <div class="brand-sub">Tawazon Life</div>
+        </div>
+      </div>
+
+      <!-- Desktop Dropdown Navigation -->
+      <nav class="desktop-nav" aria-label="القوائم المنسدلة الرئيسية">
+        <button class="dropdown-trigger" type="button" data-nav="home">🏠 الرئيسية</button>
+
+        <div class="dropdown">
+          <button class="dropdown-trigger" type="button" aria-expanded="false">
+            🥗 التغذية والطبخ <span class="chev">▾</span>
+          </button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" type="button" data-nav="recipes">
+              <span>🍲</span><div>الطبخ والوصفات الصحية<small>وصفات بالخطوات والمقادير ومؤقت طبخ</small></div>
+            </button>
+            <button class="dropdown-item" type="button" data-nav="nutrition">
+              <span>📅</span><div>نظام الأكل الصحي وجدول الأسبوع<small>جدول وجبات 7 أيام + سجل السعرات والماء</small></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="dropdown">
+          <button class="dropdown-trigger" type="button" aria-expanded="false">
+            🛠️ الأدوات الذكية <span class="chev">▾</span>
+          </button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" type="button" data-nav="scanner">
+              <span>📷</span><div>الكاميرا والمسح الضوئي الشامل<small>مسح الثلاجة، الأكل والسعرات، والمنتجات</small></div>
+            </button>
+            <button class="dropdown-item" type="button" data-nav="calculator">
+              <span>🧮</span><div>الحاسبة المتطورة (4 أوضاع)<small>السعرات والماكروز، BMI/BMR، والمطبخ</small></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="dropdown">
+          <button class="dropdown-trigger" type="button" aria-expanded="false">
+            🏃‍♂️ الرياضة والصحة <span class="chev">▾</span>
+          </button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" type="button" data-nav="fitness">
+              <span>💪</span><div>التمارين المنزلية والإطالة<small>تمارين بدون معدات بمؤقت + نشاط ونوم</small></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="dropdown">
+          <button class="dropdown-trigger" type="button" aria-expanded="false">
+            ✨ العناية والنظافة <span class="chev">▾</span>
+          </button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" type="button" data-nav="skincare">
+              <span>🌿</span><div>العناية بالبشرة<small>روتين صباحي ومسائي حسب نوع بشرتك</small></div>
+            </button>
+            <button class="dropdown-item" type="button" data-nav="bodycare">
+              <span>🧴</span><div>العناية بالجسم<small>ترطيب، تقشير، وروتين أسبوعي منظم</small></div>
+            </button>
+            <button class="dropdown-item" type="button" data-nav="hygiene">
+              <span>🚿</span><div>نظافة الجسم اليومية<small>جدول الانتعاش والنظافة الصباحي والمسائي</small></div>
+            </button>
+            <button class="dropdown-item" type="button" data-nav="dental">
+              <span>🦷</span><div>نظافة الأسنان والفم<small>مؤقت تفريش دقيقتين ذكي + روتين كامل</small></div>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Header Actions: Offline Badge + Theme + Settings + Drawer -->
+      <div class="header-actions">
+        <span class="status-dot" id="netStatus" title="حالة الاتصال والعمل أوفلاين"><i></i><span>أونلاين</span></span>
+        <button class="icon-btn" id="quickThemeBtn" type="button" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي / النهاري">🌙</button>
+        <button class="icon-btn" id="openSettingsBtn" type="button" aria-label="الإعدادات الشاملة" title="الإعدادات">⚙️</button>
+        <button class="icon-btn" id="openDrawerBtn" type="button" aria-label="فتح القوائم المنسدلة">☰</button>
+      </div>
+    </div>
+
+    <!-- Mobile Quick Access Bar -->
+    <div class="mobile-quick-bar">
+      <div class="container quick-pills-scroll" id="quickPills">
+        <button class="quick-pill active" type="button" data-nav="home">🏠 الرئيسية</button>
+        <button class="quick-pill" type="button" data-nav="scanner">📷 الماسح والكاميرا</button>
+        <button class="quick-pill" type="button" data-nav="calculator">🧮 الحاسبة</button>
+        <button class="quick-pill" type="button" data-nav="recipes">🍲 الطبخ والوصفات</button>
+        <button class="quick-pill" type="button" data-nav="nutrition">🥗 نظام الأكل</button>
+        <button class="quick-pill" type="button" data-nav="fitness">🏃‍♂️ الرياضة</button>
+        <button class="quick-pill" type="button" data-nav="skincare">🌿 البشرة</button>
+        <button class="quick-pill" type="button" data-nav="bodycare">🧴 الجسم</button>
+        <button class="quick-pill" type="button" data-nav="hygiene">🚿 نظافة الجسم</button>
+        <button class="quick-pill" type="button" data-nav="dental">🦷 الأسنان</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== Mobile Expandable Dropdown Drawer ==================== -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="mobile-drawer" id="mobileDrawer" aria-label="قائمة الأقسام المنسدلة">
+    <div class="drawer-head">
+      <div class="brand">
+        <img src="assets/icons/logo.svg" alt="شعار توازن الحياة" width="36" height="36">
+        <div class="brand-titles">
+          <div class="brand-ar">أقسام توازن الحياة</div>
+          <div class="brand-sub">تنقل فوري 100% أوفلاين</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="closeDrawerBtn" type="button" aria-label="إغلاق القائمة">✕</button>
+    </div>
+    <div class="drawer-body">
+      <button class="dropdown-item" type="button" data-nav="home" style="margin-bottom:10px;border:1px solid var(--border);">
+        <span>🏠</span><div>لوحة التحكم الرئيسية<small>ملخص اليوم: السعرات، الماء، النشاط والعناية</small></div>
+      </button>
+
+      <div class="acc-group open">
+        <button class="acc-trigger" type="button"><span class="left">🥗 التغذية والطبخ</span><span>▾</span></button>
+        <div class="acc-panel">
+          <button class="dropdown-item" type="button" data-nav="recipes"><span>🍲</span><div>الطبخ والوصفات الصحية<small>وصفات منزلية ومؤقت طبخ</small></div></button>
+          <button class="dropdown-item" type="button" data-nav="nutrition"><span>📅</span><div>نظام الأكل الصحي<small>جدول 7 أيام + سجل الأكل والماء</small></div></button>
+        </div>
+      </div>
+
+      <div class="acc-group open">
+        <button class="acc-trigger" type="button"><span class="left">🛠️ الأدوات الذكية</span><span>▾</span></button>
+        <div class="acc-panel">
+          <button class="dropdown-item" type="button" data-nav="scanner"><span>📷</span><div>الكاميرا والمسح الضوئي<small>الثلاجة، الأكل والسعرات، والمنتجات</small></div></button>
+          <button class="dropdown-item" type="button" data-nav="calculator"><span>🧮</span><div>الحاسبة المتطورة<small>السعرات، BMI/BMR، المطبخ، وحاسبة سريعة</small></div></button>
+        </div>
+      </div>
+
+      <div class="acc-group">
+        <button class="acc-trigger" type="button"><span class="left">🏃‍♂️ الرياضة والصحة والجسم</span><span>▾</span></button>
+        <div class="acc-panel">
+          <button class="dropdown-item" type="button" data-nav="fitness"><span>💪</span><div>تمارين منزلية وإطالة ونوم<small>برامج بدون معدات مع مؤقت ذكي</small></div></button>
+        </div>
+      </div>
+
+      <div class="acc-group">
+        <button class="acc-trigger" type="button"><span class="left">✨ العناية بالبشرة والجسم والأسنان</span><span>▾</span></button>
+        <div class="acc-panel">
+          <button class="dropdown-item" type="button" data-nav="skincare"><span>🌿</span><div>العناية بالبشرة<small>روتين صباحي ومسائي حسب نوع البشرة</small></div></button>
+          <button class="dropdown-item" type="button" data-nav="bodycare"><span>🧴</span><div>العناية بالجسم<small>ترطيب وتقشير وعناية أسبوعية</small></div></button>
+          <button class="dropdown-item" type="button" data-nav="hygiene"><span>🚿</span><div>نظافة الجسم اليومية<small>عادات النظافة والانتعاش</small></div></button>
+          <button class="dropdown-item" type="button" data-nav="dental"><span>🦷</span><div>نظافة الأسنان والفم<small>مؤقت تفريش دقيقتين + روتين يومي</small></div></button>
+        </div>
+      </div>
+
+      <button class="btn btn-soft" type="button" id="drawerSettingsBtn" style="width:100%;margin-top:8px;">⚙️ فتح الإعدادات الشاملة والوضع الليلي</button>
+      <a class="btn btn-outline" href="privacy.html" style="width:100%;margin-top:8px;">🔒 سياسة الخصوصية</a>
+    </div>
+  </aside>
+
+  <!-- ==================== Main Content Views ==================== -->
+  <main class="container main-content">
+    <!-- 1. HOME DASHBOARD -->
+    <section class="view-panel active" id="view-home"></section>
+
+    <!-- 2. RECIPES & COOKING -->
+    <section class="view-panel" id="view-recipes"></section>
+
+    <!-- 3. HEALTHY EATING & WEEKLY PLAN -->
+    <section class="view-panel" id="view-nutrition"></section>
+
+    <!-- 4. ADVANCED MULTI-MODE CALCULATOR -->
+    <section class="view-panel" id="view-calculator"></section>
+
+    <!-- 5. CAMERA & COMPREHENSIVE SCANNER -->
+    <section class="view-panel" id="view-scanner"></section>
+
+    <!-- 6. FITNESS, HEALTH & SLEEP -->
+    <section class="view-panel" id="view-fitness"></section>
+
+    <!-- 7. SKINCARE -->
+    <section class="view-panel" id="view-skincare"></section>
+
+    <!-- 8. BODYCARE -->
+    <section class="view-panel" id="view-bodycare"></section>
+
+    <!-- 9. BODY HYGIENE -->
+    <section class="view-panel" id="view-hygiene"></section>
+
+    <!-- 10. DENTAL CARE -->
+    <section class="view-panel" id="view-dental"></section>
+  </main>
+
+  <!-- ==================== Bottom Mobile Navigation ==================== -->
+  <nav class="bottom-nav" aria-label="التنقل السريع للموبايل">
+    <button class="bnav-btn active" type="button" data-nav="home"><span class="ico-wrap">🏠</span><span>الرئيسية</span></button>
+    <button class="bnav-btn" type="button" data-nav="recipes"><span class="ico-wrap">🍲</span><span>الوصفات</span></button>
+    <button class="bnav-btn" type="button" data-nav="scanner"><span class="ico-wrap">📷</span><span>الماسح</span></button>
+    <button class="bnav-btn" type="button" data-nav="calculator"><span class="ico-wrap">🧮</span><span>الحاسبة</span></button>
+    <button class="bnav-btn" type="button" data-nav="fitness"><span class="ico-wrap">🏃‍♂️</span><span>الرياضة</span></button>
+    <button class="bnav-btn" type="button" data-nav="skincare"><span class="ico-wrap">✨</span><span>العناية</span></button>
+  </nav>
+
+  <!-- ==================== Comprehensive Settings Modal ==================== -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="settingsTitle" style="margin:0;font-size:1.2rem;">⚙️ الإعدادات الشاملة — توازن الحياة</h2>
+        <button class="icon-btn" id="closeSettingsBtn" type="button" aria-label="إغلاق الإعدادات">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>🌓 المظهر (الوضع الليلي والنهاري)</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">تبديل سلس بين الوضع النهاري المشرق والوضع الليلي المريح للعين</div>
+        </div>
+        <button class="btn btn-soft btn-sm" id="setThemeBtn" type="button">تبديل الوضع</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>🔤 حجم الخط المقروء</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">اختر الحجم الأنسب لراحتك على الموبايل أو التابلت</div>
+        </div>
+        <select class="select" id="setFontSize" style="width:auto;min-width:130px;">
+          <option value="normal">عادي (100%)</option>
+          <option value="large">كبير (112%)</option>
+          <option value="xlarge">كبير جداً (124%)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>👁️ وضع التباين العالي</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">يعزز وضوح الحدود والنصوص في الإضاءة القوية</div>
+        </div>
+        <input type="checkbox" id="setHighContrast" style="width:22px;height:22px;accent-color:var(--primary);">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>🔊 المؤثرات الصوتية والتنبيهات</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">أصوات لطيفة لمؤقت الطبخ، التمارين، وتفريش الأسنان (أوفلاين)</div>
+        </div>
+        <input type="checkbox" id="setSoundEnabled" style="width:22px;height:22px;accent-color:var(--primary);">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>🗣️ سرعة النطق الصوتي للوصفات والتمارين</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">تحكم في سرعة القراءة الصوتية (<span id="speechRateVal">1.0</span>x)</div>
+        </div>
+        <input type="range" id="setSpeechRate" min="0.7" max="1.4" step="0.1" value="1.0" style="width:120px;accent-color:var(--primary);">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>💧 تذكيرات شرب الماء والروتين</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">عرض تنبيهات لطيفة داخل المنصة للالتزام اليومي</div>
+        </div>
+        <input type="checkbox" id="setWaterReminders" style="width:22px;height:22px;accent-color:var(--primary);">
+      </div>
+
+      <div class="setting-row" style="flex-direction:column;align-items:stretch;">
+        <div>
+          <strong>💾 إدارة البيانات والنسخ الاحتياطي (Offline-First)</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted)">جميع بياناتك محفوظة محلياً في IndexedDB و LocalStorage</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+          <button class="btn btn-primary btn-sm" id="exportBackupBtn" type="button">⬇️ تصدير نسخة احتياطية (JSON)</button>
+          <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+            ⬆️ استيراد نسخة احتياطية
+            <input type="file" id="importBackupInput" accept="application/json" hidden>
+          </label>
+          <button class="btn btn-danger btn-sm" id="resetDataBtn" type="button">🗑️ إعادة ضبط البيانات</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;text-align:center;font-size:0.8rem;color:var(--text-muted);">
+        توازن الحياة — Tawazon Life v1.0.0 • تطوير محمود أبو الخير (<a href="privacy.html" style="color:var(--primary);text-decoration:underline;">سياسة الخصوصية</a>)
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
